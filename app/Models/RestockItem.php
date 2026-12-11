@@ -50,7 +50,7 @@ class RestockItem extends Model
                 SET qty_issued = ?, qty_filled = ?, vehicle_stock_before = ?, vehicle_stock_after = ?
               WHERE request_id = ? AND item_id = ?"
         );
-        return $stmt->execute([
+        $ok = $stmt->execute([
             $this->fmtQty($qtyIssued),
             $this->fmtQty($qtyFilled),
             $stockBefore === null ? null : $this->fmtQty($stockBefore),
@@ -58,6 +58,18 @@ class RestockItem extends Model
             $requestId,
             $itemId,
         ]);
+
+        // note (เหตุผล/หมายเหตุผู้ตรวจ): ล้างเฉพาะบรรทัดนี้เมื่อเติมครบตามที่ขอ — เติมไม่ครบยังเก็บไว้ให้ผู้เติมเห็น
+        if ($ok) {
+            $q = $this->db->prepare("SELECT qty_requested FROM {$this->table} WHERE request_id = ? AND item_id = ?");
+            $q->execute([$requestId, $itemId]);
+            $requested = (float)($q->fetchColumn() ?: 0);
+            if ($requested > 0 && round($qtyFilled, 2) >= round($requested, 2)) {
+                $this->db->prepare("UPDATE {$this->table} SET note = '' WHERE request_id = ? AND item_id = ?")
+                    ->execute([$requestId, $itemId]);
+            }
+        }
+        return $ok;
     }
 
     /**
@@ -80,7 +92,7 @@ class RestockItem extends Model
         $statusPlaceholders = implode(',', array_fill(0, count($openStatuses), '?'));
         $itemPlaceholders = implode(',', array_fill(0, count($itemIds), '?'));
 
-        $sql = "SELECT ri.item_id, ri.qty_requested, ri.qty_filled, rr.no, rr.id AS request_id
+        $sql = "SELECT ri.item_id, ri.qty_requested, ri.qty_filled, ri.note, rr.no, rr.id AS request_id
                   FROM {$this->table} ri
                   JOIN {$requestTable} rr ON rr.id = ri.request_id
                  WHERE rr.car_id = ?
@@ -96,7 +108,12 @@ class RestockItem extends Model
             $itemId = (string)$row['item_id'];
             $remaining = round(max(0.0, (float)$row['qty_requested'] - (float)$row['qty_filled']), 2);
             if (!isset($out[$itemId])) {
-                $out[$itemId] = ['outstanding' => 0.0, 'no' => (string)$row['no'], 'request_id' => (string)$row['request_id']];
+                $out[$itemId] = ['outstanding' => 0.0, 'no' => (string)$row['no'], 'request_id' => (string)$row['request_id'], 'note' => ''];
+            }
+            // หมายเหตุของบรรทัดที่ยังค้างเติม (เติมครบแล้ว note ถูกล้างไปแล้ว)
+            $lineNote = trim((string)($row['note'] ?? ''));
+            if ($remaining > 0 && $lineNote !== '' && !str_contains($out[$itemId]['note'], $lineNote)) {
+                $out[$itemId]['note'] = trim($out[$itemId]['note'] . ($out[$itemId]['note'] !== '' ? ' | ' : '') . $lineNote);
             }
             $out[$itemId]['outstanding'] = round($out[$itemId]['outstanding'] + $remaining, 2);
         }

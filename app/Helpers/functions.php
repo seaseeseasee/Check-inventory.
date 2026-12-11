@@ -180,11 +180,6 @@ function format_datetime(?DateTime $date, string $format = 'd/m/Y H:i:s'): strin
 function format_date_thai(?DateTime $date): string
 {
     if (!$date) return '-';
-    $thaiMonths = [
-        1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
-        5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
-        9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม'
-    ];
-    $year = (int)$date->format('Y') + 543;
-    return $date->format('d') . ' ' . $thaiMonths[(int)$date->format('m')] . ' ' . $year;
+    // วันที่แบบตัวเลขทั้งระบบ วว/ดด/ปปปป (พ.ศ.) — ตรงกับ UI.formatDateThai() ฝั่งหน้าเว็บ
+    return $date->format('d/m/') . ((int)$date->format('Y') + 543);
 }

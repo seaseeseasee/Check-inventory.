@@ -32,10 +32,11 @@
     ['status', 'สถานะ'],
   ];
 
+  // วันที่แบบตัวเลขทั้งระบบ: 31/12/2569 14:05:09 (th-TH = ปี พ.ศ.)
   const fmtDateTime = new Intl.DateTimeFormat('th-TH', {
-    timeZone: TZ, day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
   });
-  const fmtDay = new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  const fmtDay = new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', day: '2-digit', month: '2-digit' });
   const fmtNum = new Intl.NumberFormat('th-TH');
   const todayTH = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 

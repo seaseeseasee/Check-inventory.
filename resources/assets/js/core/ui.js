@@ -46,21 +46,20 @@ const UI = {
       .replace(/'/g, '&#39;');
   },
 
-  // Format date for Thai locale
+  // วันที่แบบตัวเลข วว/ดด/ปปปป (พ.ศ.) เช่น 31/12/2569 — ใช้ทั้งระบบ
+  // 'YYYY-MM-DD' อ่านตรงจากข้อความ (new Date() ตีความเป็น UTC แล้วเลื่อนวันได้ตาม timezone)
   formatDateThai(dateStr) {
     if (!dateStr) return '-';
-    try {
-      const date = new Date(dateStr);
-      const thaiMonths = [
-        'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน',
-        'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม',
-        'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-      ];
-      const year = date.getFullYear() + 543;
-      return `${date.getDate()} ${thaiMonths[date.getMonth()]} ${year}`;
-    } catch {
-      return dateStr;
-    }
+    const pad = (n) => String(n).padStart(2, '0');
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr));
+    if (m) return `${m[3]}/${m[2]}/${Number(m[1]) + 543}`;
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr);
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear() + 543}`;
+  },
+
+  formatDateNum(dateStr) {
+    return UI.formatDateThai(dateStr);
   },
 
   // Format datetime for Thai locale

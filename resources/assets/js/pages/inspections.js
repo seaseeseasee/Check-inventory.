@@ -16,9 +16,11 @@ const RESULT_LABEL = {
 const EXPIRY_LABEL = { expired: 'หมดอายุแล้ว', soon: 'ใกล้หมดอายุ', ok: '', unknown: 'ไม่ทราบวันหมดอายุ' };
 
 // หน้าตรวจแบ่งเป็นหมวดตามประเภทของ — หน้าละไม่กี่รายการ ไม่ต้องเลื่อนยาวจนหลงว่าตรวจถึงไหน
-const GROUP_TITLE = { box: 'ของแบบกล่อง', individual: 'ของแบบรายชิ้น', non_expiring: 'เครื่องมือ / ถัง' };
+// ลำดับการ์ดในหน้าตรวจ (หน้าเดียว): กล่อง → รายชิ้น → เครื่อง/ถัง → อื่น ๆ
 const GROUP_ORDER = ['box', 'individual', 'non_expiring'];
-const PAGE_SIZE = { counted: 6, units: 3 };   // การ์ดเครื่อง/ถังสูงกว่า จึงต่อหน้าน้อยกว่า
+// ตัวกรองสถานะ "ต้องเติม / มีปัญหา"
+const ISSUE_RESULTS = ['needs_refill', 'anomaly', 'error'];
+const PIECE_ROW_LIMIT = 30;   // เกินกี่ชิ้นต่อรายการจึงรวมเป็นแถวต่อล็อต
 const STEP_NO = { car: 1, who: 2, check: 3, summary: 4 };
 const STEP_COUNT = 4;
 const LAST_NURSE_KEY = 'inspection.lastNurseId';
@@ -28,10 +30,12 @@ const STEP_HELP = {
   car: ['แตะที่รถคันที่ต้องการตรวจ', 'ใต้รถแต่ละคันบอกว่าเวรไหนตรวจแล้ว (มีเครื่องหมาย ✓)'],
   who: ['แตะชื่อของท่าน (ถ้าไม่เห็น พิมพ์ชื่อในช่องค้นหา)', 'เลือกเวรที่ตรวจ แล้วกดปุ่ม "เริ่มตรวจ" ด้านล่าง'],
   check: [
-    'ของแบบกล่อง/รายชิ้น: ใส่จำนวนที่ใช้ไปหรือหายไป ถ้าไม่ได้ใช้ กด "✓ ไม่ได้ใช้"',
+    'อุปกรณ์ทั้งหมดอยู่ในหน้านี้ — พิมพ์ชื่อในช่องค้นหา หรือกดปุ่มกรอง (ยังไม่ตรวจ / ประเภท) เพื่อหาเร็วขึ้น',
+    'ของแบบกล่อง/รายชิ้น: กดทีละชิ้น "✓ ไม่ได้ใช้" (ยังอยู่บนรถ) หรือ "ใช้ไป/หายไป" — หมายเหตุใส่แยกรายชิ้นได้',
     'เครื่องมือ/ถัง: เลือกสถานะ แล้วเลือกระดับแบตหรือกรอกแรงดัน',
-    'ตรวจครบหน้านี้แล้วกด "ถัดไป" ด้านล่าง',
-    'ระบบบันทึกร่างให้อัตโนมัติ ออกไปแล้วกลับมาทำต่อได้',
+    '"ทุกรายการครบ" (ใช้กับรายการที่แสดงอยู่) = ตั้ง "ไม่ได้ใช้" ให้ของที่ยังไม่กรอก และ "พร้อมใช้" ให้เครื่องที่ไม่มีแบต/แรงดัน (เครื่องที่มีแบต/แรงดันต้องกรอกเอง) — "ล้างค่าที่กรอก" ย้อนกลับเป็นยังไม่ตรวจ',
+    'คอลัมน์ "ใช้ / หายไป": ใช้ได้ = ยังอยู่บนรถ, ใช้วันนี้ = ชิ้นที่กด "ใช้ไป/หายไป"',
+    'ตรวจครบแล้วกด "ไปหน้าสรุป" ด้านล่าง — ระบบบันทึกร่างให้อัตโนมัติ ออกไปแล้วกลับมาทำต่อได้',
   ],
   summary: ['ดูรายการให้ถูกต้อง ถ้าต้องการแก้ กดปุ่ม "แก้ไข" ข้างรายการนั้น', 'ถ้าถูกต้องแล้ว กด "ยืนยันส่งผลการตรวจ"'],
   done: ['ผลการตรวจถูกบันทึกแล้ว', 'ของที่ต้องเติมจะไปแสดงที่เมนู "เติมของ"'],
@@ -46,8 +50,8 @@ class InspectionPage {
     this.selectedCarId = '';
     this.shiftStatus = null;      // ผลจาก /staff/inspections/shifts
     this.step = 'car';            // car | who | check | summary | done
-    this.pages = [];              // [{type, title, indexes}] หน้าตรวจทีละหมวด
-    this.pageIndex = 0;
+    this.order = [];              // ลำดับ index ของการ์ดในหน้าตรวจ (เรียงตามประเภท)
+    this.filter = { q: '', status: 'all', type: '' };   // ตัวกรองหน้าตรวจ (ซ่อนการ์ด ไม่ลบค่าที่กรอก)
     this.inspectorLocked = false;
     this.inspectorLockError = false;
     this.submitting = false;
@@ -123,6 +127,29 @@ class InspectionPage {
       table.addEventListener('input', (e) => this.onFieldInput(e));
       table.addEventListener('click', (e) => this.onCardClick(e));
     }
+
+    // ค้นหา / กรอง ในหน้าตรวจ (ซ่อนการ์ด — ค่าที่กรอกไว้ไม่หาย)
+    const search = document.getElementById('inspectionSearch');
+    search?.addEventListener('input', UI.debounce(() => {
+      this.filter.q = search.value.trim().toLowerCase();
+      this.applyFilter();
+    }, 150));
+    search?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && search.value) {
+        e.stopPropagation();
+        search.value = '';
+        this.filter.q = '';
+        this.applyFilter();
+      }
+    });
+    document.getElementById('inspectionTools')?.addEventListener('click', (e) => {
+      const status = e.target.closest('[data-chk-status]');
+      const type = e.target.closest('[data-chk-type]');
+      if (status) this.filter.status = status.dataset.chkStatus;
+      else if (type) this.filter.type = type.dataset.chkType;
+      else return;
+      this.applyFilter();
+    });
   }
 
   // ---------------- ขั้นตอน (step) ----------------
@@ -138,7 +165,7 @@ class InspectionPage {
     const text = document.getElementById('inspectionStepText');
     if (text) {
       text.textContent = no
-        ? `ขั้นที่ ${no} จาก ${STEP_COUNT}` + (step === 'check' && this.pages.length > 1 ? ` · หมวด ${this.pageIndex + 1} จาก ${this.pages.length}` : '')
+        ? `ขั้นที่ ${no} จาก ${STEP_COUNT}`
         : 'เสร็จเรียบร้อย';
     }
     document.querySelectorAll('#inspectionStepDots li').forEach((dot, i) => {
@@ -163,10 +190,9 @@ class InspectionPage {
     } else if (this.step === 'who') {
       this.goStep('car');
     } else if (this.step === 'check') {
-      if (this.pageIndex > 0) this.showPage(this.pageIndex - 1);
-      else await this.cancelInspection();
+      await this.cancelInspection();
     } else if (this.step === 'summary') {
-      this.showPage(this.pages.length - 1);
+      this.showCheck();
     }
   }
 
@@ -461,16 +487,27 @@ class InspectionPage {
   openSession(data) {
     this.session = data;
     this.items = (data.results || []).map(item => this.initItemState(item));
-    this.pages = this.buildPages();
+    this.order = this.buildOrder();
+    this.resetFilter();
 
     const vehicle = this.vehicles.find(v => String(v.id) === String(data.car_id)) || { id: data.car_id, name: data.car_name };
-    const infoHtml = `${window.vehicleChip(vehicle)} <span><b>${UI.escape(data.nurse_name)}</b></span>
-        <span>${UI.escape(UI.formatDateThai(data.check_date))}</span>
-        <span class="shift-badge">${UI.escape(SHIFT_LABEL[data.shift_code] || data.shift_name)}</span>`;
+    // ข้อมูลรอบตรวจเป็น pill เรียงแนวนอน (ค่าเดิมทุกตัว: ทะเบียน / ผู้ตรวจ / วันที่ / เวร)
+    const infoHtml = `<span class="info-pill is-plate">${window.vehicleChip(vehicle)}</span>
+        <span class="info-pill is-nurse">${UI.escape(data.nurse_name)}</span>
+        <span class="info-pill is-date">${UI.escape(UI.formatDateThai(data.check_date))}</span>
+        <span class="info-pill is-shift shift-badge">${UI.escape(SHIFT_LABEL[data.shift_code] || data.shift_name)}</span>`;
     ['inspectionLoginInfo', 'inspectionSummaryInfo'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = infoHtml;
     });
+    // เวรเช้า/บ่าย/ดึก: แสดงผลอย่างเดียวว่าตรวจเวรไหน (เปลี่ยนเวรทำที่ขั้นที่ 2 — ร่างผูกกับเวร)
+    const shifts = document.getElementById('inspectionShiftPills');
+    if (shifts) {
+      shifts.innerHTML = Object.entries(SHIFT_LABEL).map(([code, label]) => {
+        const on = code === data.shift_code;
+        return `<span class="shift-pill shift-${code}${on ? ' on' : ''}"${on ? ' aria-current="true"' : ''}>${on ? '● ' : ''}${UI.escape(label)}</span>`;
+      }).join('');
+    }
     const modeNote = document.getElementById('inspectionModeNote');
     if (modeNote) {
       const text = {
@@ -482,60 +519,200 @@ class InspectionPage {
       modeNote.classList.toggle('hidden', !text);
     }
 
-    if (this.pages.length) {
-      this.showPage(0);
+    if (this.items.length) {
+      this.showCheck();
     } else {
       window.toast.info('รถคันนี้ยังไม่มีรายการอุปกรณ์ให้ตรวจ — ไปที่หน้าสรุปเพื่อบันทึกได้เลย');
       this.showSummary();
     }
   }
 
-  // แบ่งรายการเป็นหน้า: ตามประเภท (กล่อง → รายชิ้น → เครื่องมือ) แล้วซอยเป็นหน้าละไม่กี่รายการ
-  buildPages() {
-    const byType = new Map();
-    this.items.forEach((item, index) => {
-      const type = GROUP_ORDER.includes(item.item_type) ? item.item_type : 'other';
-      if (!byType.has(type)) byType.set(type, []);
-      byType.get(type).push(index);
-    });
-    const pages = [];
-    [...GROUP_ORDER, 'other'].forEach(type => {
-      const indexes = byType.get(type);
-      if (!indexes) return;
-      const size = type === 'non_expiring' ? PAGE_SIZE.units : PAGE_SIZE.counted;
-      const parts = Math.ceil(indexes.length / size);
-      for (let p = 0; p < parts; p++) {
-        pages.push({
-          type,
-          title: (GROUP_TITLE[type] || 'อุปกรณ์อื่นๆ') + (parts > 1 ? ` (ส่วนที่ ${p + 1}/${parts})` : ''),
-          indexes: indexes.slice(p * size, (p + 1) * size),
-        });
-      }
-    });
-    return pages;
+  // ตรวจทุกรายการในหน้าเดียว: เรียงตามประเภท (กล่อง → รายชิ้น → เครื่องมือ → อื่น ๆ) คงลำดับเดิมภายในประเภท
+  buildOrder() {
+    const rank = (item) => {
+      const i = GROUP_ORDER.indexOf(item.item_type);
+      return i === -1 ? GROUP_ORDER.length : i;
+    };
+    return this.items.map((item, index) => index)
+      .sort((a, b) => rank(this.items[a]) - rank(this.items[b]) || a - b);
   }
 
-  pageOf(index) {
-    return Math.max(0, this.pages.findIndex(page => page.indexes.includes(index)));
-  }
-
-  showPage(pageIndex) {
-    this.pageIndex = Math.min(Math.max(0, pageIndex), Math.max(0, this.pages.length - 1));
+  showCheck() {
     this.goStep('check');
     this.renderList();
   }
 
+  resetFilter() {
+    this.filter = { q: '', status: 'all', type: '' };
+    const search = document.getElementById('inspectionSearch');
+    if (search) search.value = '';
+  }
+
+  /** การ์ดตรงกับตัวกรองหรือไม่ (ค้นชื่อ + สถานะ + ประเภท) */
+  matchesFilter(index) {
+    const item = this.items[index];
+    const { q, status, type } = this.filter;
+    if (q && !String(item.name || '').toLowerCase().includes(q)) return false;
+    if (type && (GROUP_ORDER.includes(item.item_type) ? item.item_type : '') !== type) return false;
+    if (status === 'all') return true;
+    const result = this.evaluate(item).result;
+    return status === 'open' ? this.isOpen(result) : ISSUE_RESULTS.includes(result);
+  }
+
+  /**
+   * ซ่อน/แสดงการ์ดตามตัวกรอง — เรียกเมื่อผู้ใช้เปลี่ยนตัวกรองหรือกด "เช็กทั้งหมด" เท่านั้น
+   * (ไม่เรียกตอนกรอกค่า: การ์ดที่กำลังกรอกจะไม่หายไปกลางคันเมื่อสถานะเปลี่ยน)
+   */
+  applyFilter() {
+    let shown = 0;
+    document.querySelectorAll('#inspectionItemTable .check-card[data-index]').forEach(card => {
+      const match = this.matchesFilter(Number(card.dataset.index));
+      card.hidden = !match;
+      if (match) shown++;
+    });
+    document.querySelectorAll('#inspectionTools [data-chk-status]').forEach(btn => {
+      const on = btn.dataset.chkStatus === this.filter.status;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    document.querySelectorAll('#inspectionTools [data-chk-type]').forEach(btn => {
+      const on = btn.dataset.chkType === this.filter.type;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    const filtering = !!(this.filter.q || this.filter.type || this.filter.status !== 'all');
+    document.getElementById('inspectionFilterEmpty')?.classList.toggle('hidden', !(filtering && this.items.length && shown === 0));
+    this.updateCounts();
+  }
+
+  /** ตัวเลขบนปุ่มกรอง (นับตามคำค้นปัจจุบัน) — อัปเดตทุกครั้งที่กรอกค่า */
+  updateCounts() {
+    const q = this.filter.q;
+    const nameHit = (item) => !q || String(item.name || '').toLowerCase().includes(q);
+    const typeHit = (item) => !this.filter.type || item.item_type === this.filter.type;
+    const counts = { all: 0, open: 0, issue: 0 };
+    const tcounts = { box: 0, individual: 0, non_expiring: 0 };
+    this.items.forEach(item => {
+      if (!nameHit(item)) return;
+      if (item.item_type in tcounts) tcounts[item.item_type]++;
+      if (!typeHit(item)) return;
+      const result = this.evaluate(item).result;
+      counts.all++;
+      if (this.isOpen(result)) counts.open++;
+      if (ISSUE_RESULTS.includes(result)) counts.issue++;
+    });
+    document.querySelectorAll('#inspectionTools [data-chk-count]').forEach(b => { b.textContent = counts[b.dataset.chkCount] ?? 0; });
+    document.querySelectorAll('#inspectionTools [data-chk-tcount]').forEach(b => { b.textContent = tcounts[b.dataset.chkTcount] ?? 0; });
+  }
+
   initItemState(item) {
     const units = (item.units || []).map(u => ({ ...u }));
-    return {
+    const state = {
       ...item,
-      // ใช้ไป/หายไป: '' = ยังไม่ได้ตรวจรายการนี้ (กด "ไม่ได้ใช้" = 0)
+      // ใช้ไป/หายไป: '' = ยังไม่ได้ตรวจรายการนี้ (คำนวณจากปุ่มตรวจรายชิ้น หรือกด "ไม่ได้ใช้" = 0)
       used: item.used === null || item.used === undefined || (!item.confirmed && Number(item.used) === 0) ? '' : String(item.used),
       note: item.note || '',
       units,
       // เครื่องที่ยังไม่ได้ตรวจในรอบนี้ = ยังไม่ตรวจ (ค่าที่โหลดมาเป็นสถานะล่าสุด ไม่ใช่ผลรอบนี้)
       unitTouched: Object.fromEntries(units.map(u => [u.id, !!u.checked])),
     };
+    state.pieces = this.isUnitType(state) || this.notStocked(state) ? [] : this.buildPieces(state);
+    this.parseNoteToPieces(state);
+    return state;
+  }
+
+  // ---------------- ตรวจรายชิ้น (กล่อง/รายชิ้น) ----------------
+  // 1 ชิ้นบนรถ = 1 แถว {lot_id, qty, state: ''|'ok'|'used'}; ยอด "ใช้ไป/หายไป" (item.used) = ผลรวมของชิ้นที่กด "ใช้ไป/หายไป"
+  // ถ้าของในรายการมีเกิน PIECE_ROW_LIMIT ชิ้น จะรวมเป็น 1 แถวต่อล็อต (ใส่จำนวนที่ใช้ไปในแถวนั้นได้)
+
+  buildPieces(item) {
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const lots = (item.lots || []).map(l => ({ id: String(l.id), qty: round2(Number(l.qty)) })).filter(l => l.qty > 0);
+    let total = lots.reduce((s, l) => round2(s + l.qty), 0);
+    const extra = round2(Number(item.before || 0) - total);   // ยอดที่ไม่มีล็อตรองรับ (ข้อมูลเก่า)
+    const entries = lots.slice();
+    if (extra > 0) entries.push({ id: '', qty: extra });
+    total = round2(total + Math.max(0, extra));
+    const collapse = total > PIECE_ROW_LIMIT;
+    const pieces = [];
+    entries.forEach(e => {
+      if (collapse) { pieces.push({ lot_id: e.id, qty: e.qty, state: '', group: true }); return; }
+      let q = e.qty;
+      while (q >= 1) { pieces.push({ lot_id: e.id, qty: 1, state: '' }); q = round2(q - 1); }
+      if (q > 0) pieces.push({ lot_id: e.id, qty: q, state: '' });
+    });
+    // คืนค่าจากร่าง/รอบที่แก้: ใช้รายล็อตที่บันทึกไว้ ถ้าไม่มีก็กระจายตามลำดับ FEFO
+    if (item.used !== '') {
+      const byLot = item.lot_used && typeof item.lot_used === 'object' ? { ...item.lot_used } : null;
+      let left = Number(item.used);
+      pieces.forEach(p => {
+        const cap = byLot ? Number(byLot[p.lot_id] || 0) : left;
+        const take = Math.min(p.qty, cap);
+        if (take > 0) {
+          p.state = 'used';
+          if (p.group || take < p.qty) p.usedQty = round2(take);
+          if (byLot) byLot[p.lot_id] = round2(cap - take); else left = round2(left - take);
+        } else {
+          p.state = 'ok';
+        }
+      });
+    }
+    return pieces;
+  }
+
+  /** หมายเหตุรายชิ้น → ข้อความเดียวของรายการ "ชิ้นที่ 2: …" (ส่ง server / หน้าเติมของ) */
+  composeNote(item) {
+    return (item.pieces || [])
+      .map((p, i) => (String(p.note || '').trim() ? `ชิ้นที่ ${i + 1}: ${String(p.note).trim()}` : ''))
+      .filter(Boolean).join(' | ');
+  }
+
+  /** ย้อนกลับ: แยกข้อความหมายเหตุที่บันทึกไว้ไปใส่ช่องของแต่ละชิ้น (ข้อความที่ไม่ขึ้นต้น "ชิ้นที่ N:" ไปที่ชิ้นแรก) */
+  parseNoteToPieces(item) {
+    const pieces = item.pieces || [];
+    if (!pieces.length) return;
+    String(item.note || '').split(' | ').map(s => s.trim()).filter(Boolean).forEach(seg => {
+      const m = seg.match(/^ชิ้นที่ (\d+): ([\s\S]*)$/);
+      const target = m && pieces[Number(m[1]) - 1] ? pieces[Number(m[1]) - 1] : pieces[0];
+      const text = m && pieces[Number(m[1]) - 1] ? m[2] : seg;
+      target.note = target.note ? `${target.note} ${text}` : text;
+    });
+    item.note = this.composeNote(item);
+  }
+
+  pieceUsed(p) {
+    return p.state === 'used' ? (p.usedQty ?? p.qty) : 0;
+  }
+
+  /** ยอด used ของรายการ = ผลรวมชิ้นที่ใช้ไป เมื่อตรวจครบทุกชิ้น (ยังเหลือชิ้นที่ไม่ได้ตรวจ = '' ยังไม่ตรวจ) */
+  syncUsed(item) {
+    if (!item.pieces || !item.pieces.length) return;
+    if (item.pieces.some(p => p.state === '')) { item.used = ''; return; }
+    item.used = String(Math.round(item.pieces.reduce((s, p) => s + this.pieceUsed(p), 0) * 100) / 100);
+  }
+
+  /** "ไม่ได้ใช้": ทุกชิ้นตรวจแล้ว ไม่มีชิ้นใดใช้ไป */
+  markNoneUsed(item) {
+    (item.pieces || []).forEach(p => { p.state = 'ok'; delete p.usedQty; });
+    item.used = '0';
+  }
+
+  clearUsed(item) {
+    (item.pieces || []).forEach(p => { p.state = ''; delete p.usedQty; });
+    item.used = '';
+  }
+
+  /** รายการรายล็อตที่ใช้ไปสำหรับส่ง server (null = ส่งเฉพาะยอดรวม ตัดแบบ FEFO) */
+  lotUsedPayload(item) {
+    if (item.used === '' || !item.pieces || !item.pieces.length) return null;
+    const out = {};
+    for (const p of item.pieces) {
+      const u = this.pieceUsed(p);
+      if (u <= 0) continue;
+      if (!p.lot_id) return null;   // ชิ้นที่ไม่มีล็อตรองรับ → ให้ server ตัด FEFO
+      out[p.lot_id] = Math.round(((out[p.lot_id] || 0) + u) * 100) / 100;
+    }
+    return Object.keys(out).length ? out : null;
   }
 
   // ---------------- คำนวณผลรายรายการ (ตรงกับ InspectionService::evaluateLine) ----------------
@@ -617,7 +794,12 @@ class InspectionPage {
     }
 
     const before = Number(item.before);
-    if (item.used === '') return { result: 'pending', text: 'กรอกจำนวนที่ใช้ไป/หายไป หรือกด "ไม่ได้ใช้"' };
+    if (item.used === '') {
+      const left = (item.pieces || []).filter(p => p.state === '').length;
+      return { result: 'pending', text: left
+        ? `ตรวจทีละชิ้น (ไม่ได้ใช้ / ใช้ไป-หายไป) — เหลืออีก ${left} ชิ้น`
+        : 'ตรวจรายชิ้น หรือกด "ไม่ได้ใช้"' };
+    }
     const used = this.num(item.used);
     if (Number.isNaN(used) || used < 0) return { result: 'error', text: 'ต้องเป็นตัวเลขไม่ติดลบ' };
     if (item.item_type === 'individual' && !Number.isInteger(used)) return { result: 'error', text: 'ของแบบชิ้นต้องเป็นจำนวนเต็ม' };
@@ -637,19 +819,10 @@ class InspectionPage {
   renderList() {
     const container = document.getElementById('inspectionItemTable');
     if (!container) return;
-    const page = this.pages[this.pageIndex];
-    const indexes = page ? page.indexes : [];
-    container.innerHTML = indexes.length
-      ? indexes.map(index => `<div class="check-card" data-index="${index}">${this.renderCard(this.items[index], index)}</div>`).join('')
-      : '<p class="empty">ไม่มีรายการในหมวดนี้</p>';
-
-    const title = document.getElementById('inspectionGroupTitle');
-    if (title) title.textContent = page ? page.title : '';
-    // ปุ่ม "ไม่ได้ใช้ทั้งหน้า" มีเฉพาะหน้าที่มีของแบบนับจำนวน
-    const noneBtn = document.getElementById('inspectionPageNoneBtn');
-    if (noneBtn) noneBtn.classList.toggle('hidden', !indexes.some(i => this.canMarkUnused(this.items[i])));
-    const next = document.getElementById('inspectionNextBtn');
-    if (next) next.textContent = this.pageIndex >= this.pages.length - 1 ? 'ไปหน้าสรุป →' : 'ถัดไป →';
+    container.innerHTML = this.order.length
+      ? this.order.map(index => `<div class="check-card" data-index="${index}">${this.renderCard(this.items[index], index)}</div>`).join('')
+      : '<p class="empty">ไม่มีรายการให้ตรวจ</p>';
+    this.applyFilter();
     this.updateProgress();
   }
 
@@ -668,24 +841,52 @@ class InspectionPage {
     return ITEM_TYPE_LABEL[item.item_type] || '';
   }
 
+  // ---- หน้าตา (เฉพาะการนำเสนอ — ไม่เปลี่ยนค่า/field/การคำนวณ) ----
+
+  /** ป้ายสถานะ: ตรวจแล้วมีไอคอนถูก (ข้อความ/สีตาม RESULT_LABEL เดิม) */
+  chipHtml(result, fallback = 'แก้ไข') {
+    const icon = result === 'complete'
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : '';
+    return `${icon}${UI.escape(RESULT_LABEL[result] || fallback)}`;
+  }
+
+  /**
+   * 1 แถวของตารางตรวจ: [รายการ/วันหมดอายุ] [บนรถ/มาตรฐาน] [ใช้/หายไป] [หมายเหตุ]
+   * ค่า/ช่อง/ปุ่มเดิมทุกตัว (data-field / data-action / data-role) — เปลี่ยนเฉพาะการจัดวาง
+   */
   renderCard(item, index) {
     const ev = this.evaluate(item);
     const unit = item.unit ? ' ' + UI.escape(item.unit) : '';
-    const std = item.target_qty === null ? UI.escape(item.standard || '-') : this.fmt(item.target_qty) + unit;
+    const std = item.target_qty === null ? UI.escape(item.standard || '-') : this.fmt(item.target_qty);
     const onHand = this.isUnitType(item)
-      ? `${item.units.length} ${this.unitWord(item)}`
-      : (this.notStocked(item) ? 'ยังไม่ได้จัดขึ้นรถ' : this.fmt(item.before) + unit);
-    const head = `
-      <div class="check-card-head">
-        <div>
-          <strong>${UI.escape(item.name)}</strong>
-          <span class="type-badge type-${UI.escape(item.item_type)}">${this.typeBadge(item)}</span>
-        </div>
-        <span class="result-chip result-${ev.result}" data-role="chip">${RESULT_LABEL[ev.result] || 'แก้ไข'}</span>
+      ? String(item.units.length)
+      : (this.notStocked(item) ? '–' : this.fmt(item.before));
+    const word = this.isUnitType(item) ? ' ' + this.unitWord(item) : unit;
+    const c1 = `
+      <div class="chk-c1">
+        <strong>${UI.escape(item.name)}</strong>
+        <span class="type-badge type-${UI.escape(item.item_type)}">${this.typeBadge(item)}</span>
+        <span class="result-chip result-${ev.result}" data-role="chip">${this.chipHtml(ev.result)}</span>
+        <span data-role="expflag">${this.expFlag(item)}</span>
       </div>
-      <p class="qty-big">มาตรฐาน <b>${std}</b> · บนรถ <b>${onHand}</b></p>`;
-    const body = this.isUnitType(item) ? this.renderUnits(item) : this.renderCounted(item, index);
-    return head + body + `<p class="check-msg msg-${ev.result}" data-role="msg">${UI.escape(ev.text || '')}</p>`;
+      ${this.usesPieceList(item)
+        // ชื่ออุปกรณ์ที่อยู่บนรถ 1 บรรทัดต่อ 1 ชิ้นจริง (ชื่อซ้ำแสดงซ้ำ ไม่รวม) + มาตรฐาน
+        ? `<div class="chk-c2 has-pieces"><span class="chk-c2-label">บนรถ / มาตรฐาน</span>${this.pieceNamesHtml(item)}<div class="chk-std">มาตรฐาน <b>${std}</b>${word}</div></div>`
+        : `<div class="chk-c2"><span class="chk-c2-label">บนรถ / มาตรฐาน</span><b>${onHand}</b> / ${std}<small>${word}</small></div>`}`;
+    const body = this.isUnitType(item)
+      ? `<div class="chk-c3">${this.renderUnits(item)}</div><div class="chk-c4"></div>`
+      : this.renderCounted(item, index, ev);
+    return c1 + body + `<p class="check-msg msg-${ev.result}" data-role="msg">${UI.escape(ev.text || '')}</p>`;
+  }
+
+  /** ป้าย ⚠ EXP ในคอลัมน์รายการ — ใช้สถานะล็อตเดิม (soon / expired) ของของที่ยังเหลือบนรถ */
+  expFlag(item) {
+    if (this.isUnitType(item)) return '';
+    const lots = this.lotsAfterUse(item);
+    if (lots.some(l => l.state === 'expired')) return '<span class="exp-flag is-expired" data-exp="1">⚠ มีของหมดอายุ</span>';
+    if (lots.some(l => l.state === 'soon')) return `<span class="exp-flag" data-exp="1">⚠ EXP ใกล้หมดอายุ <small>(เตือน ${UI.escape(String(item.warn_days ?? 30))} วัน)</small></span>`;
+    return '';
   }
 
   /**
@@ -693,49 +894,120 @@ class InspectionPage {
    * lots มาจาก server เรียง FEFO แล้ว: ยังไม่หมดอายุ (วันใกล้สุดก่อน) → ไม่ทราบวันหมดอายุ → หมดอายุแล้ว
    */
   lotsAfterUse(item) {
-    let left = this.num(item.used);
-    if (!Number.isFinite(left) || left < 0) left = 0;   // ยังไม่กรอก (null) / กรอกผิด = ยังไม่หักอะไร
-    return (item.lots || []).map((lot) => {
-      const take = Math.min(left, Number(lot.qty));
-      left = Math.round((left - take) * 100) / 100;
-      return { ...lot, qty: Math.round((Number(lot.qty) - take) * 100) / 100 };
-    }).filter((lot) => lot.qty > 0);
+    return this.lotsSplit(item).filter((lot) => lot.qty > 0);
   }
 
-  // วันหมดอายุของของที่อยู่บนรถ (ทุกล็อต/ทุกชิ้น) แสดงบนการ์ดเสมอ — ผู้ตรวจไม่ต้องกรอกวันหมดอายุ
-  // นับจากของที่ยังเหลือหลังหัก "ใช้ไป/หายไป" — ชิ้นที่ถูกใช้ไปแล้วจะหายจากรายการ
+  /** ทุกล็อตตามลำดับเดิม พร้อม qty ที่เหลือ และ taken = ส่วนที่ถูกตัดจาก "ใช้ไป" (สูตรเดิมของ lotsAfterUse) */
+  lotsSplit(item) {
+    // ชิ้นที่ผู้ตรวจกด "ใช้ไป/หายไป" ตัดจากล็อตของชิ้นนั้นโดยตรง (ตรงกับ lot_used ที่ส่ง server)
+    const byLot = {};
+    let assigned = 0;
+    (item.pieces || []).forEach((p) => {
+      const u = this.pieceUsed(p);
+      if (u > 0 && p.lot_id) { byLot[p.lot_id] = Math.round(((byLot[p.lot_id] || 0) + u) * 100) / 100; assigned += u; }
+    });
+    // ส่วนที่เหลือ (ไม่ได้ระบุล็อต) ตัดแบบ FEFO เหมือน server
+    let left = this.num(item.used);
+    if (!Number.isFinite(left) || left < 0) left = 0;   // ยังไม่ตรวจครบ (null/'') / กรอกผิด = ยังไม่หักอะไร
+    left = Math.max(0, Math.round((left - assigned) * 100) / 100);
+    return (item.lots || []).map((lot) => {
+      const own = Math.min(byLot[String(lot.id)] || 0, Number(lot.qty));
+      const take = Math.round((own + Math.min(left, Number(lot.qty) - own)) * 100) / 100;
+      left = Math.round((left - (take - own)) * 100) / 100;
+      return { ...lot, qty: Math.round((Number(lot.qty) - take) * 100) / 100, taken: take };
+    });
+  }
+
+  /** แสดงรายชื่อ/ปุ่มรายชิ้น: ของที่นับเป็นจำนวนและมีชิ้นบนรถ */
+  usesPieceList(item) {
+    return !this.isUnitType(item) && !this.notStocked(item) && !!(item.pieces && item.pieces.length);
+  }
+
+  /** ชื่อที่แสดงต่อ 1 ชิ้น = ชื่อหน่วยของอุปกรณ์ (เช่น กล่อง/ชุด) ถ้าไม่มีใช้ชื่ออุปกรณ์ */
+  pieceName(item) {
+    return item.unit || item.name;
+  }
+
+  pieceNamesHtml(item) {
+    const name = UI.escape(this.pieceName(item));
+    return `<ul class="piece-names">${item.pieces.map((p) =>
+      `<li class="piece-line">${name}${p.group ? ` ×${this.fmt(p.qty)}` : (p.qty < 1 ? ` (${this.fmt(p.qty)})` : '')}</li>`).join('')}</ul>`;
+  }
+
+  /**
+   * รายการล็อตในคอลัมน์ "ใช้ / หายไป" — แสดงผลอย่างเดียว คำนวณจากข้อมูลเดิม:
+   *   ใช้ได้     = ล็อตที่ยังเหลือบนรถหลังตัด "ใช้ไป" (FEFO เดียวกับ server — lotsAfterUse)
+   *   ใช้วันนี้   = ส่วนที่ถูกตัดจาก "ใช้ไป" รอบนี้ (ขีดฆ่าวันที่)
+   *   หมดอายุ    = ล็อตหมดอายุที่ยังอยู่บนรถ (ต้องนำออก)
+   *   (จำนวนที่ขาดแสดงในข้อความใต้แถว "คงเหลือ … • ต้องเติม …" แทน)
+   * ผู้ตรวจยังกรอกจำนวนด้วย stepper เหมือนเดิม — pill กดไม่ได้
+   */
   stockSummary(item) {
-    const lots = this.lotsAfterUse(item);
-    const unit = item.unit ? ' ' + UI.escape(item.unit) : '';
-    const today = new Date(this.todayIso() + 'T00:00:00');
-    const daysLeft = (iso) => Math.round((new Date(iso + 'T00:00:00') - today) / 86400000);
-    // ล็อตวันเดียวกันรวมเป็นบรรทัดเดียว (รายชิ้น 1 ล็อต = 1 ชิ้น) — ลำดับตาม FEFO ที่ server ส่งมา
+    // ของที่มีชิ้นบนรถ: 1 แถวต่อ 1 ชิ้น พร้อมปุ่มตรวจสอบ/ใช้ไป-หายไป (ดู piecesHtml) — ที่เหลือใช้สรุปรายล็อตแบบเดิม
+    if (this.usesPieceList(item)) return this.piecesHtml(item);
+    const rows = [];
+    // ล็อตวันเดียวกัน + สถานะเดียวกันรวมเป็นบรรทัดเดียว (รายชิ้น 1 ล็อต = 1 ชิ้น) — คงลำดับ FEFO ตามที่ server ส่งมา
     const groups = new Map();
-    lots.forEach((l) => {
-      const key = `${l.state}|${l.expiry_date || ''}`;
-      const g = groups.get(key) || { state: l.state, date: l.expiry_date, qty: 0 };
-      g.qty = Math.round((g.qty + l.qty) * 100) / 100;
+    this.lotsSplit(item).forEach((lot) => {
+      const key = `${lot.state}|${lot.expiry_date || ''}`;
+      const g = groups.get(key) || { state: lot.state, expiry_date: lot.expiry_date, qty: 0, taken: 0 };
+      g.qty = Math.round((g.qty + lot.qty) * 100) / 100;
+      g.taken = Math.round((g.taken + lot.taken) * 100) / 100;
       groups.set(key, g);
     });
-    // หมดอายุแล้วขึ้นก่อน (ต้องนำออก) แล้วตามด้วยวันใกล้สุด → ไกลสุด → ไม่ทราบวัน
-    const order = { expired: 0, soon: 1, ok: 2, unknown: 3 };
-    const rows = [...groups.values()]
-      .sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9) || String(a.date).localeCompare(String(b.date)))
-      .map(({ state, date, qty }) => {
-        const amount = `${this.fmt(qty)}${unit}`;
-        if (state === 'unknown') return `<li class="exp-unknown">${amount} ไม่ทราบวันหมดอายุ — ตรวจสอบที่ฉลาก</li>`;
-        const when = UI.escape(UI.formatDateThai(date));
-        if (state === 'expired') return `<li class="txt-bad">${amount} หมดอายุแล้ว ${when} — นำออก/เปลี่ยน</li>`;
-        const d = daysLeft(date);
-        if (state === 'soon') return `<li class="txt-warn">${amount} หมดอายุ ${when} (${d <= 0 ? 'วันนี้' : `อีก ${d} วัน`})</li>`;
-        return `<li class="exp-ok">✓ ${amount} หมดอายุ ${when}</li>`;
-      });
-    if (!rows.length) return '';
-    const alert = [...groups.values()].some((g) => g.state === 'expired' || g.state === 'soon');
-    return `<div class="expiry-alert${alert ? '' : ' is-ok'}">
-        <p class="expiry-alert-title">วันหมดอายุของที่อยู่บนรถ <small>(เตือนล่วงหน้า ${UI.escape(String(item.warn_days ?? 30))} วัน)</small></p>
-        <ul>${rows.join('')}</ul>
-      </div>`;
+    groups.forEach((lot) => {
+      const leftQty = lot.qty;
+      const usedQty = lot.taken;
+      const date = lot.state === 'unknown' || !lot.expiry_date ? 'ไม่ทราบวันหมดอายุ' : UI.formatDateThai(lot.expiry_date);
+      const dateCls = lot.state === 'expired' || lot.state === 'soon' ? ' is-alert' : '';
+      if (leftQty > 0) {
+        const pill = lot.state === 'expired'
+          ? '<span class="lot-pill pill-expired">หมดอายุ</span>'
+          : (lot.state === 'unknown' ? '<span class="lot-pill pill-unknown">ตรวจฉลาก</span>' : '<span class="lot-pill pill-ok">ใช้ได้</span>');
+        rows.push(`<li class="lot-row"><span class="lot-date${dateCls}">${UI.escape(date)} <small>(${this.fmt(leftQty)})</small></span>${pill}</li>`);
+      }
+      if (usedQty > 0) {
+        rows.push(`<li class="lot-row is-used"><s class="lot-date">${UI.escape(date)} <small>(${this.fmt(usedQty)})</small></s><span class="lot-pill pill-today">ใช้วันนี้</span></li>`);
+      }
+    });
+    return rows.length ? `<ul class="lot-list-chk">${rows.join('')}</ul>` : '';
+  }
+
+  /**
+   * รายชิ้นในคอลัมน์ "ใช้ / หายไป": วันหมดอายุ + ป้ายสถานะเดิม (ใช้ได้/หมดอายุ/ตรวจฉลาก) + ปุ่มที่ 3 "ตรวจสอบ"
+   *   ตรวจสอบ        = ชิ้นนี้ตรวจแล้ว ยังอยู่บนรถ
+   *   ใช้ไป/หายไป    = ชิ้นนี้ถูกใช้ไปหรือหาย (ตัดจากล็อตของชิ้นนี้)
+   * แต่ละชิ้นแยกกัน — กดชิ้นหนึ่งไม่กระทบชิ้นอื่น; กดซ้ำเพื่อยกเลิก
+   */
+  piecesHtml(item) {
+    const lotById = new Map((item.lots || []).map((l) => [String(l.id), l]));
+    const rows = item.pieces.map((p, i) => {
+      const lot = lotById.get(p.lot_id) || { state: 'unknown', expiry_date: null };
+      const date = lot.state === 'unknown' || !lot.expiry_date ? 'ไม่ทราบวันหมดอายุ' : UI.formatDateThai(lot.expiry_date);
+      const dateCls = lot.state === 'expired' || lot.state === 'soon' ? ' is-alert' : '';
+      const used = p.state === 'used';
+      const qtyText = p.group || p.qty < 1 ? ` <small>(${this.fmt(p.qty)})</small>` : '';
+      const pill = used
+        ? '<span class="lot-pill pill-today">ใช้วันนี้</span>'
+        : (lot.state === 'expired' ? '<span class="lot-pill pill-expired">หมดอายุ</span>'
+          : (lot.state === 'unknown' ? '<span class="lot-pill pill-unknown">ตรวจฉลาก</span>' : '<span class="lot-pill pill-ok">ใช้ได้</span>'));
+      const dateHtml = used
+        ? `<s class="lot-date">${UI.escape(date)}${qtyText}</s>`
+        : `<span class="lot-date${dateCls}">${UI.escape(date)}${qtyText}</span>`;
+      // แถวรวมล็อต (ของมากกว่า PIECE_ROW_LIMIT ชิ้น): ระบุจำนวนที่ใช้ไปในล็อตนั้นได้
+      const qtyInput = p.group
+        ? `<label class="piece-qty">ใช้ไป <input type="number" inputmode="decimal" min="0" max="${UI.escape(String(p.qty))}" step="any" data-field="piece-used" value="${used ? UI.escape(String(p.usedQty ?? p.qty)) : ''}" aria-label="จำนวนที่ใช้ไปในล็อตนี้"></label>`
+        : '';
+      return `<li class="piece-row${used ? ' is-used' : ''}${p.state === 'ok' ? ' is-checked' : ''}" data-piece="${i}">
+        ${dateHtml}${pill}
+        <span class="piece-btns">
+          <button type="button" class="piece-btn piece-check${p.state === 'ok' ? ' on' : ''}" data-action="piece-ok" aria-pressed="${p.state === 'ok'}">✓ ไม่ได้ใช้</button>
+          <button type="button" class="piece-btn piece-use${used ? ' on' : ''}" data-action="piece-used" aria-pressed="${used}">ใช้ไป/หายไป</button>
+          ${qtyInput}
+        </span>
+      </li>`;
+    });
+    return `<ul class="piece-list">${rows.join('')}</ul>`;
   }
 
   todayIso() {
@@ -743,23 +1015,31 @@ class InspectionPage {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  renderCounted(item, index) {
+  renderCounted(item, index, ev = this.evaluate(item)) {
     const id = (f) => `chk-${index}-${f}`;
     if (this.notStocked(item)) {
-      return '<p class="text-sm text-amber-700">ยังไม่มีของนี้บนรถ — จัดขึ้นรถที่ “เติมของ” (ไม่ต้องกรอก)</p>';
+      return '<div class="chk-c3"><p class="text-sm text-amber-700">ยังไม่มีของนี้บนรถ — จัดขึ้นรถที่ “เติมของ” (ไม่ต้องกรอก)</p></div><div class="chk-c4"></div>';
     }
+    // ยอด "ใช้ไป/หายไป" มาจากปุ่มตรวจรายชิ้น (ไม่มีช่องกรอกตัวเลข) — "ไม่ได้ใช้" = ทุกชิ้นตรวจแล้วและไม่มีชิ้นใดใช้ไป
     return `
-      <div data-role="expiry">${this.stockSummary(item)}</div>
-      <div class="check-grid">
-        <div>
-          <label for="${id('used')}">ใช้ไป / หายไป</label>
-          ${UI.stepper(`id="${id('used')}" min="0" max="${UI.escape(String(item.before))}" data-field="used" value="${UI.escape(item.used)}" placeholder="0"`, 'ใช้ไปหรือหายไป')}
-        </div>
-        <button type="button" class="confirm-btn ${item.used !== '' && Number(item.used) === 0 ? 'on' : ''}" data-action="none-used"
-          aria-pressed="${item.used !== '' && Number(item.used) === 0}">✓ ไม่ได้ใช้</button>
+      <div class="chk-c3">
+        <div data-role="expiry">${this.stockSummary(item)}</div>
+        ${this.usesPieceList(item) ? '' : `<div class="check-grid">
+          <button type="button" class="confirm-btn ${item.used !== '' && Number(item.used) === 0 ? 'on' : ''}" data-action="none-used"
+            aria-pressed="${item.used !== '' && Number(item.used) === 0}">✓ ไม่ได้ใช้</button>
+        </div>`}
       </div>
-      <label for="${id('note')}">หมายเหตุ</label>
-      <input id="${id('note')}" type="text" maxlength="200" data-field="note" value="${UI.escape(item.note.trim())}">`;
+      ${this.usesPieceList(item)
+        // หมายเหตุแยกรายชิ้น — แถวสูงเท่าแถวชิ้นในคอลัมน์ 3; เก็บรวมเป็น item.note (ชิ้นที่ N: …) เพื่อส่ง server/หน้าเติมของ
+        ? `<div class="chk-c4 piece-notes">${item.pieces.map((p, i) => `
+          <div class="piece-note" data-piece="${i}">
+            <label for="${id('pnote' + i)}" class="sr-only">หมายเหตุ ${UI.escape(item.name)} ชิ้นที่ ${i + 1}</label>
+            <input id="${id('pnote' + i)}" type="text" maxlength="100" data-field="piece-note" value="${UI.escape(p.note || '')}" placeholder="หมายเหตุ ชิ้นที่ ${i + 1}">
+          </div>`).join('')}</div>`
+        : `<div class="chk-c4">
+        <label for="${id('note')}" class="sr-only">หมายเหตุ ${UI.escape(item.name)}</label>
+        <textarea id="${id('note')}" rows="2" maxlength="200" data-field="note" placeholder="หมายเหตุ">${UI.escape(item.note.trim())}</textarea>
+      </div>`}`;
   }
 
   renderUnits(item) {
@@ -770,7 +1050,7 @@ class InspectionPage {
         <input id="unote-${UI.escape(item.id)}" type="text" maxlength="200" data-field="note" value="${UI.escape(item.note)}">`;
     }
     const statuses = item.has_battery
-      ? [['ready', '✓ พร้อมใช้'], ['not_ready', '✗ ไม่พร้อม'], ['no_power', '⏻ เปิดไม่ติด']]
+      ? [['ready', '✓ พร้อมใช้'], ['not_ready', '✗ ไม่พร้อม'], ['no_power', 'เปิดไม่ติด']]   // ⏻ ไม่มีในฟอนต์ (ขึ้นเป็นกล่องว่าง)
       : [['ready', '✓ พร้อมใช้'], ['not_ready', '✗ ไม่พร้อม']];
     return '<div class="unit-list">' + item.units.map((u, ui) => {
       const touched = item.unitTouched[u.id];
@@ -799,15 +1079,17 @@ class InspectionPage {
     }).join('') + '</div>';
   }
 
-  refreshCard(index) {
+  refreshCard(index, opts = {}) {
     const card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
     if (!card) return;
     const ev = this.evaluate(this.items[index]);
     const chip = card.querySelector('[data-role="chip"]');
     if (chip) {
       chip.className = `result-chip result-${ev.result}`;
-      chip.textContent = RESULT_LABEL[ev.result] || 'กรอกไม่ถูกต้อง';
+      chip.innerHTML = this.chipHtml(ev.result, 'กรอกไม่ถูกต้อง');
     }
+    const flag = card.querySelector('[data-role="expflag"]');
+    if (flag) flag.innerHTML = this.expFlag(this.items[index]);
     const msg = card.querySelector('[data-role="msg"]');
     if (msg) {
       msg.className = `check-msg msg-${ev.result}`;
@@ -815,7 +1097,7 @@ class InspectionPage {
     }
     // คำเตือนวันหมดอายุตามของที่ยังเหลือ (ใช้ไปแล้วหายจากรายการ)
     const expiry = card.querySelector('[data-role="expiry"]');
-    if (expiry) expiry.innerHTML = this.stockSummary(this.items[index]);
+    if (expiry && !(opts.keepPieces && this.usesPieceList(this.items[index]))) expiry.innerHTML = this.stockSummary(this.items[index]);
     const none = card.querySelector('[data-action="none-used"]');
     if (none) {
       const on = this.items[index].used !== '' && Number(this.items[index].used) === 0;
@@ -826,15 +1108,82 @@ class InspectionPage {
   }
 
   updateProgress() {
-    const page = this.pages[this.pageIndex];
-    const left = page ? page.indexes.filter(i => this.isOpen(this.evaluate(this.items[i]).result)).length : 0;
+    const total = this.items.length;
+    const left = this.items.filter(item => this.isOpen(this.evaluate(item).result)).length;
+    const done = total - left;
+    const bar = document.getElementById('inspectionProgressBar');
+    if (bar) bar.style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+    const ptext = document.getElementById('inspectionProgressText');
+    if (ptext) ptext.textContent = `${done}/${total}`;
+    this.renderExpAlert();
     const sub = document.getElementById('inspectionGroupSub');
-    if (sub) {
-      sub.textContent = (this.pages.length > 1 ? `หมวด ${this.pageIndex + 1} จาก ${this.pages.length} · ` : '')
-        + (left ? `หน้านี้เหลืออีก ${left} รายการ` : 'หน้านี้ตรวจครบแล้ว ✓');
-    }
+    if (sub) sub.textContent = left ? `ตรวจแล้ว ${done} จาก ${total} รายการ · เหลืออีก ${left} รายการ` : `ตรวจครบทั้ง ${total} รายการแล้ว ✓`;
+    // แถบล่างติดจอ: เห็นความคืบหน้าตลอดขณะเลื่อนดูการ์ด
     const hint = document.getElementById('inspectionSaveHint');
-    if (hint) hint.textContent = left ? `ตรวจให้ครบอีก ${left} รายการ แล้วกดปุ่มด้านล่าง` : 'หน้านี้ครบแล้ว กดปุ่มด้านล่างได้เลย';
+    if (hint) hint.textContent = left ? `ตรวจแล้ว ${done}/${total} — เหลืออีก ${left} รายการ` : `ครบ ${total}/${total} แล้ว กดปุ่มด้านล่างได้เลย`;
+    this.updateCounts();
+  }
+
+  /**
+   * แถบ "EXP ใกล้หมดอายุ" ด้านบน — รวมจากสถานะล็อตเดิม (soon / expired) ของของที่ยังเหลือบนรถทุกรายการ
+   * แสดงผลอย่างเดียว: badge ชื่ออุปกรณ์ + วันหมดอายุ (หมดอายุแล้ว = แดง, ใกล้หมด = ชมพู)
+   */
+  renderExpAlert() {
+    const box = document.getElementById('inspectionExpAlert');
+    if (!box) return;
+    const badges = [];
+    let pieces = 0;
+    this.order.forEach(index => {
+      const item = this.items[index];
+      if (this.isUnitType(item)) return;
+      this.lotsAfterUse(item).forEach(lot => {
+        if (lot.state !== 'soon' && lot.state !== 'expired') return;
+        pieces = Math.round((pieces + lot.qty) * 100) / 100;
+        badges.push(`<span class="exp-badge${lot.state === 'expired' ? ' is-expired' : ''}"><span class="exp-name">${UI.escape(item.name)}</span><span class="exp-date">${UI.escape(UI.formatDateThai(lot.expiry_date))}${lot.state === 'expired' ? ' (หมดอายุ)' : ''}</span></span>`);
+      });
+    });
+    box.classList.toggle('hidden', !badges.length);
+    if (!badges.length) { box.innerHTML = ''; return; }
+    const shown = badges.slice(0, 12).join('') + (badges.length > 12 ? `<span class="exp-badge is-more">+${badges.length - 12}</span>` : '');
+    box.innerHTML = `<p class="chk-exp-title">⚠ EXP ใกล้หมดอายุ <b>${this.fmt(pieces)}</b> ชิ้น</p><div class="chk-exp-badges">${shown}</div>`;
+  }
+
+  /**
+   * "ล้างค่าที่กรอก" ของรายการที่แสดงอยู่ (ตามตัวกรอง) — ทำในหน้าจอเท่านั้น ไม่เรียก backend
+   *   ของแบบกล่อง/รายชิ้น → ใช้ไป = ว่าง (ยังไม่ตรวจ)
+   *   เครื่อง/ถัง → คืนค่าที่โหลดมาตอนเริ่ม และกลับเป็น "ยังไม่ตรวจ"
+   *   หมายเหตุไม่ถูกลบ — ร่างอัตโนมัติบันทึกสถานะใหม่ตามปกติ
+   */
+  async clearEntries() {
+    const visible = this.order.filter(index => this.matchesFilter(index));
+    const targets = visible.filter(index => {
+      const item = this.items[index];
+      return (this.canMarkUnused(item) && item.used !== '')
+        || (this.isUnitType(item) && Object.values(item.unitTouched).some(Boolean));
+    });
+    if (!targets.length) {
+      window.toast.info('รายการที่แสดงอยู่ยังไม่มีค่าที่กรอก');
+      return;
+    }
+    const ok = await window.confirmDialog(
+      `ล้างจำนวนใช้ไปและผลตรวจเครื่องของ ${targets.length} รายการที่แสดงอยู่ ให้กลับเป็น "ยังไม่ตรวจ"? (หมายเหตุไม่ถูกลบ)`,
+      { title: 'ล้างค่าที่กรอก', confirmText: 'ล้างค่า' }
+    );
+    if (!ok) return;
+    const original = new Map((this.session?.results || []).map(r => [String(r.id), r]));
+    targets.forEach(index => {
+      const item = this.items[index];
+      if (this.isUnitType(item)) {
+        const fresh = this.initItemState(original.get(String(item.id)) || item);
+        item.units = fresh.units;
+        item.unitTouched = Object.fromEntries(fresh.units.map(u => [u.id, false]));
+      } else {
+        this.clearUsed(item);
+      }
+    });
+    this.renderList();
+    this.scheduleDraft();
+    window.toast.success(`ล้างค่าที่กรอก ${targets.length} รายการแล้ว`);
   }
 
   // ---------------- การกรอก ----------------
@@ -856,6 +1205,22 @@ class InspectionPage {
           if (!['ready', 'not_ready'].includes(unit.status)) unit.status = '';
         }
       }
+    } else if (field === 'piece-note') {
+      item.pieces[Number(el.closest('.piece-note').dataset.piece)].note = el.value;
+      item.note = this.composeNote(item);
+      this.refreshCard(index, { keepPieces: true });
+      this.scheduleDraft();
+      return;
+    } else if (field === 'piece-used') {
+      // แถวรวมล็อต (ของมาก): กรอกจำนวนที่ใช้ไปในล็อตนั้น — 0/ว่าง = ตรวจแล้วไม่ใช้
+      const piece = item.pieces[Number(el.closest('.piece-row').dataset.piece)];
+      const raw = el.value === '' ? 0 : Number(el.value);
+      const qty = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), piece.qty) : 0;
+      if (qty > 0) { piece.state = 'used'; piece.usedQty = Math.round(qty * 100) / 100; } else { piece.state = 'ok'; delete piece.usedQty; }
+      this.syncUsed(item);
+      this.refreshCard(index, { keepPieces: true });
+      this.scheduleDraft();
+      return;
     } else {
       item[field] = el.value;
     }
@@ -872,7 +1237,14 @@ class InspectionPage {
     const action = btn.dataset.action;
 
     if (action === 'none-used') {
-      item.used = '0';
+      this.markNoneUsed(item);
+    } else if (action === 'piece-ok' || action === 'piece-used') {
+      // ตรวจรายชิ้น: เปลี่ยนเฉพาะชิ้นที่กด (กดซ้ำ = ยกเลิกกลับเป็นยังไม่ตรวจ) แล้วรวมยอดใช้ไปใหม่
+      const piece = item.pieces[Number(btn.closest('.piece-row').dataset.piece)];
+      const target = action === 'piece-ok' ? 'ok' : 'used';
+      piece.state = piece.state === target ? '' : target;
+      if (piece.state !== 'used') delete piece.usedQty;
+      this.syncUsed(item);
     } else if (action === 'unit-status' || action === 'unit-battery') {
       const unit = item.units[Number(btn.closest('.unit-row').dataset.unit)];
       if (!item.unitTouched[unit.id]) {
@@ -890,48 +1262,74 @@ class InspectionPage {
     this.scheduleDraft();
   }
 
-  // ใช้กับหน้าปัจจุบันเท่านั้น — รายการที่กรอกไว้แล้วไม่ถูกเปลี่ยน และแก้ทีละรายการได้ทันทีบนจอ
+  /**
+   * "ทุกรายการครบ" — ใช้กับการ์ดที่ตัวกรองแสดงอยู่เท่านั้น และไม่ทับค่าที่กรอกไว้แล้ว
+   *   - ของแบบกล่อง/รายชิ้นที่ยังไม่กรอก → "ไม่ได้ใช้" (0)
+   *   - เครื่อง/ถังที่ไม่มีแบตและแรงดัน + ยังไม่ได้ตรวจ → "พร้อมใช้"
+   *   - เครื่องที่มีแบต/แรงดัน → ต้องอ่านค่าจากของจริง ไม่ตั้งให้ (แจ้งจำนวนที่เหลือให้กรอกเอง)
+   */
   checkAll() {
-    const page = this.pages[this.pageIndex];
-    const pending = (page ? page.indexes : [])
-      .map(i => this.items[i])
-      .filter(item => this.canMarkUnused(item) && item.used === '');
-    if (!pending.length) {
-      window.toast.info('หน้านี้ไม่มีรายการที่ยังไม่ได้กรอกแล้ว');
+    const visible = this.order.filter(index => this.matchesFilter(index)).map(index => this.items[index]);
+    let counted = 0;
+    let units = 0;
+    let manual = 0;
+    visible.forEach(item => {
+      if (this.canMarkUnused(item) && item.used === '') {
+        this.markNoneUsed(item);
+        counted++;
+      } else if (this.isUnitType(item)) {
+        item.units.forEach(u => {
+          if (item.unitTouched[u.id]) return;
+          if (item.has_battery || item.has_pressure) { manual++; return; }
+          item.unitTouched[u.id] = true;
+          u.status = 'ready';
+          units++;
+        });
+      }
+    });
+    if (!counted && !units) {
+      window.toast.info(manual
+        ? `ไม่มีรายการที่เช็กให้ได้ — เครื่อง/ถัง ${manual} เครื่องต้องเลือกระดับแบตหรือกรอกแรงดันเอง`
+        : 'รายการที่แสดงอยู่กรอกครบแล้ว');
       return;
     }
-    pending.forEach(item => { item.used = '0'; });
     this.renderList();
     this.scheduleDraft();
-    window.toast.success(`ตั้ง "ไม่ได้ใช้" ให้ ${pending.length} รายการแล้ว ถ้ามีรายการที่ใช้ไป แก้จำนวนได้เลย`);
+    const parts = [counted && `ตั้ง "ไม่ได้ใช้" ${counted} รายการ`, units && `ตั้ง "พร้อมใช้" ${units} เครื่อง`].filter(Boolean).join(' และ ');
+    window.toast.success(`${parts} แล้ว — ถ้ามีรายการที่ใช้ไป แก้ได้เลย`
+      + (manual ? ` (เครื่อง/ถัง ${manual} เครื่องต้องกรอกแบต/แรงดันเอง)` : ''), manual ? 7000 : undefined);
   }
 
-  // ปุ่ม "ถัดไป": หน้านี้ต้องตรวจครบก่อน — ถ้ายังไม่ครบ พาไปที่รายการแรกที่ค้าง
+  // ปุ่ม "ไปหน้าสรุป": ต้องตรวจครบทุกรายการก่อน — ถ้ายังไม่ครบ พาไปที่รายการแรกที่ค้าง (ล้างตัวกรองถ้าการ์ดถูกซ่อน)
   next() {
-    const page = this.pages[this.pageIndex];
-    const open = (page ? page.indexes : [])
+    const open = this.order
       .map(index => ({ index, ev: this.evaluate(this.items[index]) }))
       .filter(({ ev }) => this.isOpen(ev.result));
     if (open.length) {
       const first = open[0];
-      window.toast.warning(`ยังตรวจไม่ครบ ${open.length} รายการในหน้านี้ — ${this.items[first.index].name}: ${first.ev.text}`);
+      window.toast.warning(`ยังตรวจไม่ครบ ${open.length} รายการ — ${this.items[first.index].name}: ${first.ev.text}`);
       this.focusCard(first.index);
       return;
     }
-    if (this.pageIndex < this.pages.length - 1) this.showPage(this.pageIndex + 1);
-    else this.showSummary();
+    this.showSummary();
   }
 
   focusCard(index) {
-    const card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
+    let card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
     if (!card) return;
+    if (card.hidden) {
+      // การ์ดถูกตัวกรองซ่อน → ล้างตัวกรองแล้วค่อยพาไป
+      this.resetFilter();
+      this.applyFilter();
+      card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
+    }
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.classList.add('is-focus');
     setTimeout(() => card.classList.remove('is-focus'), 2500);
   }
 
   editItem(index) {
-    this.showPage(this.pageOf(index));
+    this.showCheck();
     setTimeout(() => this.focusCard(index), 300);
   }
 
@@ -942,6 +1340,7 @@ class InspectionPage {
       id: item.id,
       used: item.used === '' ? 0 : item.used,
       confirmed: item.used !== '',   // ร่าง: แยก "ยังไม่ตรวจ" กับ "ไม่ได้ใช้ (0)"
+      lot_used: this.lotUsedPayload(item),   // ใช้ไป/หายไปรายล็อตตามชิ้นที่ตรวจ (null = ตัดแบบ FEFO)
       note: item.note.trim(),
       units: item.units
         .filter(u => item.unitTouched[u.id])
@@ -1049,8 +1448,8 @@ class InspectionPage {
   closeSession(step = 'who') {
     this.session = null;
     this.items = [];
-    this.pages = [];
-    this.pageIndex = 0;
+    this.order = [];
+    this.resetFilter();
     if (step === 'done' || step === 'car') {
       this.selectedCarId = '';
       this.renderVehicleSelection();
@@ -1090,6 +1489,7 @@ window.initInspection = () => {
 
 // Global functions for inline handlers
 window.checkAllInspection = () => inspectionPage?.checkAll();
+window.clearInspectionEntries = () => inspectionPage?.clearEntries();
 window.submitInspection = () => inspectionPage?.submitInspection();
 window.cancelInspection = () => inspectionPage?.cancelInspection();
 window.inspectionBack = () => inspectionPage?.back();

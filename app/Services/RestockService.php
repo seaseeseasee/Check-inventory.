@@ -159,6 +159,8 @@ class RestockService
                 'over_target' => ($target !== null && $counted && (float)($current ?? 0) > $target),
                 'requested' => round((float)($outstanding[$id]['outstanding'] ?? 0), 2),
                 'request_no' => $outstanding[$id]['no'] ?? null,
+                // หมายเหตุจากผู้ตรวจ/เหตุผลของบรรทัดที่ยังค้างเติม (หายเองเมื่อเติมบรรทัดนั้นครบ)
+                'request_note' => (string)($outstanding[$id]['note'] ?? ''),
                 'lots' => $lots,
                 'expiry' => VehicleStockService::expirySummary($lots),
                 'units' => $units,

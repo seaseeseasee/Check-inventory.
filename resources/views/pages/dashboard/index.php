@@ -69,20 +69,56 @@
       </form>
     </section>
 
-    <!-- ขั้นที่ 3: ตรวจทีละหมวด -->
+    <!-- ขั้นที่ 3: ตรวจอุปกรณ์ทั้งหมดในหน้าเดียว — ค้นหา / กรอง / เช็กทั้งหมด (กรองแค่ซ่อนการ์ด ค่าที่กรอกไม่หาย) -->
     <section class="wiz-step hidden" id="inspectionStepCheck">
-      <div class="top-info" id="inspectionLoginInfo"></div>
+      <!-- หัวหน้า: แถบความคืบหน้า + ข้อมูลรอบตรวจ (pill) + เวรที่ตรวจ (แสดงผลอย่างเดียว — เลือกเวรที่ขั้นที่ 2) -->
+      <div class="chk-progress" aria-hidden="true">
+        <div class="chk-progress-track"><i id="inspectionProgressBar"></i></div>
+        <span id="inspectionProgressText"></span>
+      </div>
+      <div class="chk-head">
+        <div class="top-info" id="inspectionLoginInfo"></div>
+        <div class="chk-shifts" id="inspectionShiftPills" role="status" aria-label="เวรที่ตรวจ"></div>
+      </div>
       <p id="inspectionModeNote" class="mode-note hidden" role="status"></p>
-      <h2 id="inspectionGroupTitle"></h2>
       <p class="wiz-sub" id="inspectionGroupSub" role="status" aria-live="polite"></p>
-      <button type="button" class="wiz-all-ok hidden" id="inspectionPageNoneBtn" data-call="checkAllInspection">หน้านี้ไม่ได้ใช้ ไม่มีหาย ทั้งหมด</button>
+      <!-- ของใกล้หมดอายุ/หมดอายุบนรถ (จากสถานะล็อตของระบบเดิม) -->
+      <div class="chk-exp hidden" id="inspectionExpAlert" role="status"></div>
 
-      <div id="inspectionItemTable" class="list"></div>
+      <div class="chk-tools" id="inspectionTools">
+        <input type="search" id="inspectionSearch" placeholder="ค้นหาชื่ออุปกรณ์" aria-label="ค้นหาชื่ออุปกรณ์ที่ตรวจ" autocomplete="off">
+        <div class="chk-filter-row">
+        <div class="chk-filters" role="group" aria-label="กรองตามสถานะการตรวจ">
+          <button type="button" class="chip-btn on" data-chk-status="all" aria-pressed="true">ทั้งหมด <b data-chk-count="all"></b></button>
+          <button type="button" class="chip-btn" data-chk-status="open" aria-pressed="false">ยังไม่ตรวจ <b data-chk-count="open"></b></button>
+          <button type="button" class="chip-btn" data-chk-status="issue" aria-pressed="false">ต้องเติม / มีปัญหา <b data-chk-count="issue"></b></button>
+        </div>
+        <div class="chk-filters" role="group" aria-label="กรองตามประเภทอุปกรณ์">
+          <button type="button" class="chip-btn on" data-chk-type="" aria-pressed="true">ทุกประเภท</button>
+          <button type="button" class="chip-btn" data-chk-type="box" aria-pressed="false">กล่อง <b data-chk-tcount="box"></b></button>
+          <button type="button" class="chip-btn" data-chk-type="individual" aria-pressed="false">รายชิ้น <b data-chk-tcount="individual"></b></button>
+          <button type="button" class="chip-btn" data-chk-type="non_expiring" aria-pressed="false">เครื่อง / ถัง <b data-chk-tcount="non_expiring"></b></button>
+        </div>
+        </div>
+        <div class="chk-actions">
+          <span class="chk-actions-label">ตรวจสอบ:</span>
+          <button type="button" class="chk-allok" id="inspectionCheckAllBtn" data-call="checkAllInspection">✓ ทุกรายการครบ</button>
+          <button type="button" class="chk-clear" id="inspectionClearBtn" data-call="clearInspectionEntries">ล้างค่าที่กรอก</button>
+        </div>
+        <small class="chk-actions-note">ใช้กับรายการที่แสดงอยู่ (ตามตัวกรอง)</small>
+      </div>
+      <p id="inspectionFilterEmpty" class="empty hidden" role="status">ไม่พบอุปกรณ์ตามที่ค้นหา/กรอง</p>
+
+      <!-- หัวตาราง (จอกว้าง) — มือถือแต่ละแถวเรียงเป็นหลายบรรทัด -->
+      <div class="chk-thead" aria-hidden="true">
+        <span>รายการอุปกรณ์<br>วันหมดอายุ</span><span>บนรถ / มาตรฐาน</span><span>ใช้ / หายไป</span><span>หมายเหตุ</span>
+      </div>
+      <div id="inspectionItemTable" class="list chk-table"></div>
 
       <p class="autosave-note" id="inspectionAutosaveNote" role="status" aria-live="polite"></p>
       <div class="save-bar wiz-bar">
         <p id="inspectionSaveHint" class="save-hint"></p>
-        <button type="button" id="inspectionNextBtn" data-call="inspectionNext">ถัดไป →</button>
+        <button type="button" id="inspectionNextBtn" class="chk-next" data-call="inspectionNext">ไปหน้าสรุป <span aria-hidden="true">➜</span></button>
       </div>
     </section>
 

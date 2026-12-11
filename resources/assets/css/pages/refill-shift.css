@@ -215,3 +215,4 @@
   .lot-input .small-btn { grid-column: 1 / -1; }
   .lot-input-grid { grid-template-columns: 1fr 1fr; }
 }
+.refill-req-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: #EFF6FF; color: #1E3A8A; font-size: 0.9rem; overflow-wrap: anywhere; }
