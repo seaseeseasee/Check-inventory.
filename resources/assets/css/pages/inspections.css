@@ -174,3 +174,266 @@
   opacity: .55;
   cursor: not-allowed;
 }
+
+/* ---------- ตรวจทุกรายการในหน้าเดียว: ค้นหา / กรอง / เช็กทั้งหมด ---------- */
+.chk-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--teal-50);
+}
+.chk-tools input[type="search"] { width: 100%; margin: 0; }
+.chk-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+/* ปุ่มส่วนกลางกว้าง 100% — ตรงนี้เรียงต่อกันในแถว (มือถือ 2 คอลัมน์ด้านล่าง) */
+.chk-filters .chip-btn { flex: 0 1 auto; width: auto; min-width: 0; padding: 8px 14px; }
+.chk-tools .wiz-all-ok { margin: 0; }
+.check-card[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .chk-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chk-filters .chip-btn { width: 100%; padding: 8px 6px; }
+}
+
+/* ======================================================================
+   หน้าตรวจแบบตาราง (Compact Table) — เฉพาะขั้นที่ 3 (#inspectionStepCheck)
+   เปลี่ยนเฉพาะหน้าตา: field / ปุ่ม / ค่า / การคำนวณ เหมือนเดิม
+   ====================================================================== */
+#inspectionStepCheck {
+  --p-blue: #1E40AF;      /* ใช้ได้ */
+  --p-sky: #7DD3FC;       /* ใช้วันนี้ / หัวตาราง */
+  --p-red: #DC2626;       /* ขาด */
+  --p-green: #22C55E;     /* ทุกรายการครบ */
+  --p-mint: #34D399;      /* หน้าถัดไป */
+  --p-orange-bg: #FFEDD5; /* แถวใกล้หมดอายุ */
+  --p-gray: #E5E7EB;      /* ล้างค่า / หมายเหตุ */
+  --p-ink: #1F2937;
+  --p-muted: #64748B;
+}
+
+/* ---- หัว: แถบความคืบหน้า ---- */
+#inspectionStepCheck .chk-progress { position: relative; margin: 2px 0 10px; }
+#inspectionStepCheck .chk-progress-track { height: 26px; border-radius: 999px; background: #E0F2FE; overflow: hidden; }
+#inspectionStepCheck .chk-progress-track i { display: block; height: 100%; width: 0; border-radius: 999px; background: #38BDF8; transition: width .25s ease; }
+#inspectionStepCheck #inspectionProgressText {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: var(--p-ink); font-size: 0.95rem;
+}
+
+/* ---- หัว: pill ข้อมูลรอบตรวจ + เวร (แสดงผลอย่างเดียว) ---- */
+#inspectionStepCheck .chk-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#inspectionStepCheck .chk-head .top-info { gap: 8px; }
+.info-pill { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-weight: 700; }
+.info-pill.is-plate { padding: 0; background: transparent; }
+.info-pill.is-plate .vehicle-chip, .info-pill.is-plate .plate-chip { border-radius: 999px; }
+.info-pill.is-nurse { background: #BBF7D0; color: #14532D; }
+.info-pill.is-date { background: #E9D5FF; color: #4C1D95; }
+.info-pill.is-shift { background: #FED7AA; color: #7C2D12; }
+#inspectionStepCheck .chk-shifts { display: flex; gap: 6px; flex-wrap: wrap; }
+.shift-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 3px 14px; border-radius: 999px; font-weight: 700; font-size: 0.9rem; opacity: 0.4; }
+.shift-pill.on { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; }
+.shift-pill.shift-morning { background: #FDBA74; color: #7C2D12; }
+.shift-pill.shift-afternoon { background: #7DD3FC; color: #0C4A6E; }
+.shift-pill.shift-night { background: #D1D5DB; color: #374151; }
+
+/* ---- แถบ EXP ใกล้หมดอายุ ---- */
+.chk-exp { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #FDF2F8; }
+.chk-exp-title { margin: 0; color: #C2410C; font-weight: 800; }
+.chk-exp-title b { font-size: 1.15rem; }
+.chk-exp-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.exp-badge { padding: 4px 12px; border-radius: 999px; background: #FBCFE8; color: #831843; font-weight: 600; font-size: 0.85rem; }
+.exp-badge.is-expired { background: #FECACA; color: #991B1B; }
+.exp-badge.is-more { background: #F3F4F6; color: var(--p-muted); }
+.exp-badge { display: inline-flex; align-items: center; gap: 6px; }
+.exp-badge .exp-name { font-weight: 700; padding-right: 6px; border-right: 1px solid currentColor; }
+.exp-badge .exp-date { font-weight: 500; }
+
+/* ---- ปุ่ม ทุกรายการครบ / ล้างค่าที่กรอก ---- */
+.chk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.chk-actions-label { font-weight: 800; color: var(--p-ink); }
+.chk-allok, .chk-clear { width: auto; margin: 0; min-height: 48px; padding: 8px 26px; border-radius: 999px; border: 0; font-weight: 800; font-size: 1.05rem; box-shadow: none; }
+.chk-allok { flex: 1 1 200px; background: var(--p-green); color: #fff; }
+.chk-allok:hover { background: #16A34A; }
+.chk-clear { flex: 0 1 auto; background: #D1D5DB; color: var(--p-ink); }
+.chk-clear:hover { background: #C4C9D0; }
+.chk-actions-note { color: var(--p-muted); }
+
+/* ---- ตาราง ---- */
+.chk-thead {
+  display: grid; grid-template-columns: 1.35fr 0.75fr 1.7fr 1fr; gap: 8px;
+  margin: 4px 0 6px;
+}
+.chk-thead span {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px;
+  padding: 4px 8px; border-radius: 14px; background: var(--p-sky); color: #0C4A6E; font-weight: 700; font-size: 0.9rem; line-height: 1.2;
+}
+#inspectionItemTable.chk-table { display: block; }
+#inspectionItemTable .check-card {
+  display: grid; grid-template-columns: 1.35fr 0.75fr 1.7fr 1fr; gap: 8px; align-items: start;
+  margin: 0; padding: 12px 8px; border: 0; border-bottom: 1px solid var(--p-gray); border-radius: 0; background: #fff; box-shadow: none;
+}
+#inspectionItemTable .check-card:has([data-exp="1"]) { background: var(--p-orange-bg); border-radius: 14px; border-bottom-color: transparent; margin: 4px 0; }
+#inspectionItemTable .check-card.is-focus { box-shadow: 0 0 0 3px #FDE68A; border-radius: 14px; }
+#inspectionItemTable .check-msg { grid-column: 1 / -1; margin: 0; }
+#inspectionItemTable .check-msg.msg-pending { font-weight: 400; }
+
+/* คอลัมน์ 1: ชื่อ / ประเภท / สถานะ / EXP */
+.chk-c1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.chk-c1 strong { flex: 1 1 100%; font-size: 1rem; font-weight: 700; color: var(--p-ink); overflow-wrap: anywhere; line-height: 1.35; }
+.chk-c1 .type-badge { margin: 0; }
+.chk-c1 .result-chip { padding: 2px 10px !important; font-size: 0.78rem !important; }
+.exp-flag { display: inline-block; color: #C2410C; font-weight: 800; font-size: 0.85rem; }
+.exp-flag.is-expired { color: var(--p-red); }
+.exp-flag small { font-weight: 400; color: var(--p-muted); }
+
+/* คอลัมน์ 2: บนรถ / มาตรฐาน */
+.chk-c2 { text-align: center; font-size: 1.05rem; color: var(--p-muted); padding-top: 2px; }
+.chk-c2 b { font-size: 1.35rem; color: var(--p-ink); }
+.chk-c2 small { display: block; font-size: 0.8rem !important; }
+.chk-c2-label { display: none; }
+
+/* คอลัมน์ 3: ล็อต + stepper + ไม่ได้ใช้ */
+.lot-list-chk { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.lot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lot-date { font-weight: 600; color: var(--p-ink); font-size: 0.95rem; }
+.lot-date small { color: var(--p-muted); font-weight: 400; }
+.lot-date.is-alert { color: var(--p-red); font-weight: 800; }
+.lot-row.is-used .lot-date { color: var(--p-muted); text-decoration-thickness: 2px; }
+.lot-pill { flex: 0 0 auto; padding: 3px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.pill-ok { background: var(--p-blue); color: #fff; }
+.pill-today { background: var(--p-sky); color: #0C4A6E; border: 2px solid #0EA5E9; }
+.pill-expired { background: #EA580C; color: #fff; }
+.pill-unknown { background: #E5E7EB; color: #374151; }
+#inspectionItemTable .check-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; align-items: center; }
+#inspectionItemTable .stepper { gap: 4px; }
+#inspectionItemTable .stepper button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 12px; font-size: 1.3rem; box-shadow: none; }
+#inspectionItemTable .stepper input { height: 44px; min-height: 44px; font-size: 1.15rem !important; border-radius: 12px; }
+#inspectionItemTable .confirm-btn {
+  width: auto; min-height: 44px; margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 0.95rem;
+  border: 2px solid #16A34A; background: #fff; color: #16A34A; box-shadow: none;
+}
+#inspectionItemTable .confirm-btn.on { background: #16A34A; color: #fff; }
+
+/* คอลัมน์ 4: หมายเหตุ */
+.chk-c4 input { width: 100%; margin: 0; min-height: 56px; border: 0; border-radius: 14px; background: var(--p-gray); }
+.chk-c4 input:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
+
+/* เครื่อง/ถัง ในคอลัมน์ 3 — ปุ่มเส้นบาง เติมสีเฉพาะที่เลือก */
+#inspectionItemTable .unit-list { gap: 0; margin: 0; }
+#inspectionItemTable .unit-row { padding: 6px 0; background: transparent; border-radius: 0; border-bottom: 1px dashed var(--p-gray); }
+#inspectionItemTable .unit-row:last-child { border-bottom: 0; }
+#inspectionItemTable .unit-row.untouched { outline: 0; }
+#inspectionItemTable .unit-row.untouched > .unit-name:first-child::after { content: " · ยังไม่ตรวจ"; color: #B45309; font-weight: 600; }
+#inspectionItemTable .unit-name { font-weight: 700; }
+#inspectionItemTable .unit-last { display: block; font-weight: 400; color: var(--p-muted); }
+#inspectionItemTable .unit-row .seg { gap: 6px; margin: 0; }
+#inspectionItemTable .unit-row .seg-btn { min-height: 40px; border-radius: 999px; box-shadow: none; font-weight: 700; background: #fff; color: var(--p-ink); border: 1.5px solid var(--p-gray); }
+#inspectionItemTable .unit-row .seg-btn.danger:not(.on) { color: var(--p-red); border-color: #FECACA; }
+#inspectionItemTable .unit-row .seg-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
+#inspectionItemTable .unit-row .seg-btn.danger.on { background: var(--p-red); border-color: var(--p-red); }
+#inspectionItemTable .bat-btn { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--p-gray); background: #fff; box-shadow: none; }
+#inspectionItemTable .bat-btn.low:not(.on) { color: var(--p-red); border-color: #FECACA; }
+#inspectionItemTable .bat-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
+
+/* ---- ปุ่มหน้าถัดไป (ไปหน้าสรุป) สีเขียวมิ้นต์ ---- */
+#inspectionStepCheck .chk-next { border-radius: 999px; background: var(--p-mint); color: #064E3B; font-weight: 800; padding-left: 28px; padding-right: 28px; border: 0; }
+#inspectionStepCheck .chk-next:hover { background: #10B981; color: #fff; }
+
+/* ---- แท็บเล็ต: คอลัมน์แคบลง ---- */
+@media (max-width: 1023px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1.2fr 0.7fr 1.8fr 0.9fr; }
+  #inspectionItemTable .check-grid { grid-template-columns: 1fr; }
+  #inspectionItemTable .confirm-btn { width: 100%; }
+}
+
+/* ---- มือถือ: แต่ละแถวเรียงหลายบรรทัด (ไม่มีหัวตาราง) ---- */
+@media (max-width: 760px) {
+  .chk-thead { display: none; }
+  #inspectionStepCheck .chk-head { justify-content: flex-start; }
+  #inspectionItemTable .check-card { grid-template-columns: 1fr auto; padding: 12px 6px; }
+  #inspectionItemTable .check-card:has([data-exp="1"]) { padding: 12px 10px; }
+  .chk-c1 { grid-column: 1; }
+  .chk-c2 { grid-column: 2; text-align: right; }
+  .chk-c2-label { display: block; font-size: 0.75rem; color: var(--p-muted); }
+  .chk-c3, .chk-c4 { grid-column: 1 / -1; }
+  #inspectionItemTable .check-grid { grid-template-columns: 1fr auto; }
+  #inspectionItemTable .confirm-btn { width: auto; }
+  .chk-c4 input { min-height: 44px; }
+  .chk-allok, .chk-clear { padding: 8px 16px; }
+}
+
+/* ============================================================
+   ตรวจรายชิ้น / รายชื่ออุปกรณ์บนรถ / หัวตารางโทนฟ้า (สีแดงเตือนวันหมดอายุคงเดิมทั้งหมด:
+   .lot-date.is-alert, .exp-flag, .exp-badge.is-expired, .pill-expired — ไม่แตะ)
+   ============================================================ */
+:root { --p-head: #1B4F8F; --p-head-ink: #FFFFFF; }
+.chk-thead span {
+  background: var(--p-head); color: var(--p-head-ink); font-weight: 700; letter-spacing: .01em;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, .12);
+}
+
+/* คอลัมน์ 2: ชื่ออุปกรณ์บนรถ 1 บรรทัดต่อ 1 ชิ้น (สูงเท่าแถวชิ้นในคอลัมน์ 3 เพื่อให้เรียงตรงกัน) */
+.chk-c2.has-pieces { text-align: left; font-size: 1rem; color: var(--p-ink); padding-top: 0; }
+.piece-names { list-style: none; margin: 0; padding: 0; }
+.piece-line {
+  display: flex; align-items: center; min-height: 48px; margin: 0 0 6px; padding: 0 4px;
+  font-weight: 700; color: var(--p-ink); overflow-wrap: anywhere; line-height: 1.25;
+}
+.chk-std { margin-top: 2px; font-size: 0.85rem; color: var(--p-muted); }
+.chk-std b { color: var(--p-ink); font-size: 1rem; }
+
+/* คอลัมน์ 3: แถวชิ้น */
+.piece-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.piece-row {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 6px 8px; min-height: 48px; margin: 0 0 6px; padding: 0;
+}
+.piece-row .lot-date { flex: 1 1 auto; min-width: 0; }
+.piece-row .lot-pill { flex: 0 0 auto; }
+.piece-btns { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+#inspectionItemTable .piece-btn {
+  width: auto; min-height: 44px; margin: 0; padding: 4px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
+  white-space: nowrap; box-shadow: none; background: #fff;
+}
+#inspectionItemTable .piece-check { border: 2px solid #1E5AA8; color: #1E5AA8; }
+#inspectionItemTable .piece-check.on { background: #1E5AA8; color: #fff; }
+#inspectionItemTable .piece-use { border: 2px solid #475569; color: #334155; }
+#inspectionItemTable .piece-use.on { background: #334155; color: #fff; }
+.piece-qty { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; }
+.piece-qty input { width: 76px; min-height: 40px; margin: 0; padding: 4px 6px; border-radius: 10px; }
+
+/* หมายเหตุรายอุปกรณ์: กว้างพอ พิมพ์ได้ 2 บรรทัด */
+.chk-c4 textarea {
+  display: block; width: 100%; margin: 0; min-height: 56px; resize: vertical; border: 0; border-radius: 14px;
+  background: var(--p-gray); padding: 10px 12px; font: inherit; line-height: 1.35;
+}
+.chk-c4 textarea:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
+
+/* คอลัมน์ 3 กว้างขึ้นเล็กน้อยเพื่อให้ปุ่มรายชิ้นไม่ล้น */
+.chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1.15fr 0.8fr 2.2fr 1fr; }
+
+/* แท็บเล็ต: ปุ่มย่อ/ตัดบรรทัดได้ ชื่อบนรถเรียงต่อกันแบบไม่ต้องตรงแถว */
+@media (max-width: 1023px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1fr 0.8fr 2fr 1fr; }
+  .piece-row { flex-wrap: wrap; padding: 4px 0; }
+  .piece-btns { flex-wrap: wrap; }
+  .piece-names { display: flex; flex-wrap: wrap; gap: 4px; }
+  .piece-line { min-height: 0; margin: 0; padding: 2px 8px; border-radius: 999px; background: #EFF6FF; font-size: 0.85rem; }
+}
+@media (max-width: 760px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1fr auto; }
+  .chk-c2.has-pieces { text-align: left; }
+  .chk-c4 textarea { min-height: 52px; }
+}
+
+/* ตัวกรองสถานะ + ประเภท อยู่บรรทัดเดียวกัน (ตัดบรรทัดลงอัตโนมัติเมื่อจอแคบ) */
+.chk-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+@media (max-width: 760px) { .chk-filter-row { display: block; } .chk-filter-row .chk-filters + .chk-filters { margin-top: 6px; } }
+
+/* หมายเหตุรายชิ้น: แถวสูงเท่าแถวชิ้นในคอลัมน์ 3 */
+.piece-notes { display: block; }
+.piece-note { display: flex; align-items: center; min-height: 48px; margin: 0 0 6px; }
+.piece-note input { width: 100%; margin: 0; min-height: 44px; border: 0; border-radius: 12px; background: var(--p-gray); padding: 6px 10px; }
+.piece-note input:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
+@media (max-width: 1023px) { .piece-note { min-height: 0; margin-bottom: 4px; } }

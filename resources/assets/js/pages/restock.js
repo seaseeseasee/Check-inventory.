@@ -290,6 +290,7 @@ class RefillPage {
           ${added ? ` → <b class="txt-ok">${this.fmt(after)}</b>` : ''}</p>
         ${this.statusChips(item, unit)}
         ${item.requested > 0 ? `<p class="check-sub"><span class="req-badge">รอเติม ${this.fmt(item.requested)}${unit}</span></p>` : ''}
+        ${item.request_note ? `<p class="refill-req-note"><b>หมายเหตุ:</b> ${UI.escape(item.request_note)}</p>` : ''}
       </summary>`;
 
     return `<details class="refill-collapse" data-id="${UI.escape(item.id)}" ${this.openCards.has(item.id) ? 'open' : ''}>`

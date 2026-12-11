@@ -297,6 +297,7 @@ class InspectionService
                 'note' => mb_substr((string)($line['note'] ?? ''), 0, 500),
                 'units' => is_array($line['units'] ?? null) ? array_slice($line['units'], 0, 50) : [],
                 'condition' => (string)($line['condition'] ?? ''),
+                'lot_used' => is_array($line['lot_used'] ?? null) ? array_slice($line['lot_used'], 0, 100, true) : null,
                 'lot_usage' => is_array($line['lot_usage'] ?? null) ? array_slice($line['lot_usage'], 0, 50, true) : null,
                 'lot_counts' => is_array($line['lot_counts'] ?? null) ? array_slice($line['lot_counts'], 0, 50, true) : null,
             ];
@@ -414,6 +415,7 @@ class InspectionService
                 'condition' => (string)($s['condition'] ?? ''),
                 'lot_usage' => $s['lot_usage'] ?? null,
                 'lot_counts' => $s['lot_counts'] ?? null,
+                'lot_used' => $s['lot_used'] ?? null,
             ];
         }
         return $out;
@@ -532,6 +534,12 @@ class InspectionService
         }
 
         $used = self::parseQty($raw['used'] ?? 0, $name . ': จำนวนที่ใช้ไป/หายไป') ?? 0.0;
+        // ผู้ตรวจระบุรายล็อตว่าชิ้นไหนใช้ไป (ปุ่มตรวจรายชิ้นหน้าตรวจ) — ถ้าส่งมา ยอดใช้ไป = ผลรวมรายล็อต
+        // และตัดตามล็อตนั้นจริง; ไม่ส่งมา = ตัดแบบ FEFO เหมือนเดิม
+        $lotUsed = self::parseLotUsed($raw['lot_used'] ?? null, $form, $name);
+        if ($lotUsed !== null) {
+            $used = round(array_sum($lotUsed), 2);
+        }
         if ($type === VehicleStockService::TYPE_INDIVIDUAL && floor($used) != $used) {
             throw new ApiException($name . ': ของแบบชิ้นต้องกรอกเป็นจำนวนเต็ม', 422);
         }
@@ -547,7 +555,42 @@ class InspectionService
             'note' => $note,
             'before' => $before, 'used' => $used, 'expected' => $actual, 'actual' => $actual, 'discrepancy' => 0.0,
             'refill' => $target !== null ? round(max(0.0, $target - $usable), 2) : 0.0,
+            'lot_used' => $lotUsed,
         ];
+    }
+
+    /**
+     * ใช้ไป/หายไปรายล็อต {lot_id: qty} — คืน null ถ้าไม่ได้ส่งมา (ตัดแบบ FEFO ตามเดิม)
+     * ล็อตต้องเป็นของอุปกรณ์นี้ และตัดเกินยอดล็อตไม่ได้
+     */
+    private static function parseLotUsed(mixed $raw, array $form, string $name): ?array
+    {
+        if (!is_array($raw) || !$raw) {
+            return null;
+        }
+        $remaining = [];
+        foreach ((array)($form['lots'] ?? []) as $lot) {
+            $remaining[(string)$lot['id']] = (float)$lot['qty'];
+        }
+        $out = [];
+        foreach ($raw as $lotId => $qtyRaw) {
+            $qty = self::parseQty($qtyRaw, $name . ': จำนวนที่ใช้ไปรายล็อต') ?? 0.0;
+            if ($qty <= 0) {
+                continue;
+            }
+            if (!isset($remaining[(string)$lotId])) {
+                throw new ApiException($name . ': ไม่พบล็อตที่ระบุบนรถ (ข้อมูลอาจเปลี่ยน) กรุณาโหลดหน้าใหม่', 422);
+            }
+            if ($qty > $remaining[(string)$lotId] + 0.00001) {
+                throw new ApiException(sprintf('%s: ใช้ไป/หายไป %s มากกว่าที่มีในล็อต %s', $name,
+                    VehicleStockService::fmt($qty), VehicleStockService::fmt($remaining[(string)$lotId])), 422);
+            }
+            if ($form['item_type'] === VehicleStockService::TYPE_INDIVIDUAL && floor($qty) != $qty) {
+                throw new ApiException($name . ': ของแบบชิ้นต้องกรอกเป็นจำนวนเต็ม', 422);
+            }
+            $out[(string)$lotId] = $qty;
+        }
+        return $out ?: null;
     }
 
     // ==================== บันทึก ====================
@@ -704,7 +747,11 @@ class InspectionService
                 if (!empty($line['not_stocked'])) {
                     continue;   // ยังไม่ได้จัดขึ้นรถ — ไม่มีสต็อกให้ตัด (ไปเติมที่หน้าเติมของ)
                 }
-                if ($line['used'] > 0) {
+                if ($line['used'] > 0 && !empty($line['lot_used'])) {
+                    foreach ($line['lot_used'] as $lotId => $lotQty) {
+                        $this->stock->changeLotById($item, (string)$lotId, -(float)$lotQty, StockMovement::TYPE_USE, $ctx + ['reason' => 'ใช้ไป/หายไประหว่างเวร']);
+                    }
+                } elseif ($line['used'] > 0) {
                     $this->stock->consume($item, $line['used'], StockMovement::TYPE_USE, $ctx + ['reason' => 'ใช้ไป/หายไประหว่างเวร']);
                 } else {
                     $this->stock->syncItemTotal($item, $now);   // ประทับเวลาตรวจล่าสุด
@@ -764,6 +811,11 @@ class InspectionService
                 }
                 if (!empty($line['low'])) {
                     $whyParts[] = 'แบต/แรงดันต่ำ ต้องชาร์จ/เติม: ' . implode(' • ', $line['low']);
+                }
+                // หมายเหตุของผู้ตรวจรายอุปกรณ์ → ไปหน้าเติมของกับบรรทัดนี้ (ล้างเมื่อเติมบรรทัดนี้ครบ — RestockItem::writeQuantities)
+                $inspectorNote = trim((string)($line['note'] ?? ''));
+                if ($inspectorNote !== '') {
+                    $whyParts[] = 'หมายเหตุผู้ตรวจ: ' . $inspectorNote;
                 }
                 $why = implode(' | ', $whyParts);
                 if ($line['refill'] > 0) {

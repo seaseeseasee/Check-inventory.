@@ -1027,7 +1027,7 @@ class VehiclesPage {
     // stock_updated_at เก็บเป็น ISO (มี .u และ Z) — แสดงเฉพาะ วัน/เดือน/ชั่วโมง:นาที
     const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(raw || ''));
     if (!m) return String(raw || '');
-    return `${Number(m[3])}/${Number(m[2])}/${Number(m[1]) + 543} ${m[4]}:${m[5]}`;
+    return `${m[3]}/${m[2]}/${Number(m[1]) + 543} ${m[4]}:${m[5]}`;
   }
 
   // ---------- เพิ่มอุปกรณ์: pop up แบบเดียวกับ "เพิ่มรถใหม่" ----------
