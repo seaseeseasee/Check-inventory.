@@ -437,3 +437,45 @@
 .piece-note input { width: 100%; margin: 0; min-height: 44px; border: 0; border-radius: 12px; background: var(--p-gray); padding: 6px 10px; }
 .piece-note input:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
 @media (max-width: 1023px) { .piece-note { min-height: 0; margin-bottom: 4px; } }
+
+/* ============================================================
+   Responsive: หมายเหตุยุบ/กางได้ + กล่องปรับตามจอ (ไม่ใช้ความกว้างคงที่)
+   ============================================================ */
+.chk-c4-wrap { min-width: 0; }
+.note-toggle { display: none; }
+.chk-c3, .chk-c2, .chk-c1, .chk-c4-wrap { min-width: 0; overflow-wrap: anywhere; }
+.piece-row { flex-wrap: wrap; }
+.piece-row .lot-date { flex: 1 1 7rem; }
+.piece-btns { flex-wrap: wrap; }
+
+/* แท็บเล็ต/จอแคบ: หมายเหตุลงมาอยู่แถวใต้ "ใช้ / หายไป" และยุบเป็นปุ่ม กดเพื่อกาง */
+@media (max-width: 1023px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 2.4fr); }
+  .chk-thead span:nth-child(4) { display: none; }
+  .chk-c4-wrap { grid-column: 3 / -1; }
+  .note-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; padding: 4px 14px;
+    border-radius: 999px; border: 1.5px dashed #1B4F8F; background: #fff; color: #1B4F8F; font-weight: 700; font-size: .9rem; box-shadow: none; width: auto;
+  }
+  .chk-c4-wrap:not(.is-open) > .chk-c4 { display: none; }
+  .chk-c4-wrap.is-open > .chk-c4 { display: block; margin-top: 6px; }
+  .chk-c4-wrap.is-open .note-toggle { background: #EAF2FB; }
+}
+@media (max-width: 760px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .chk-c4-wrap { grid-column: 1 / -1; }
+}
+.chk-c4:empty { display: none; }
+
+/* แก้การบีบคอลัมน์เมื่อย่อจอ: ไม่หักข้อความทีละตัวอักษร + คอลัมน์มีความกว้างขั้นต่ำ */
+.chk-c1, .chk-c2, .chk-c3, .chk-c4-wrap { overflow-wrap: break-word; word-break: normal; }
+.exp-flag { white-space: normal; }
+@media (max-width: 1023px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(8rem, 1fr) minmax(7rem, .8fr) minmax(0, 2.4fr); }
+}
+@media (max-width: 760px) {
+  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr); }
+  #inspectionItemTable .check-card > * { grid-column: 1 / -1; }
+  .chk-c2, .chk-c2.has-pieces { text-align: left; }
+  .piece-names { display: flex; flex-wrap: wrap; gap: 4px; }
+}

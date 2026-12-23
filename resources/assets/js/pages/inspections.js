@@ -529,12 +529,18 @@ class InspectionPage {
 
   // ตรวจทุกรายการในหน้าเดียว: เรียงตามประเภท (กล่อง → รายชิ้น → เครื่องมือ → อื่น ๆ) คงลำดับเดิมภายในประเภท
   buildOrder() {
+    // ลำดับกลุ่ม (รายการเดียวอยู่กลุ่มเดียว ตามลำดับความสำคัญ): 1 มีแบตเตอรี่ → 2 มีความดัน (PSI) → 3 ไม่มีวันหมดอายุ → 4 มีวันหมดอายุ
     const rank = (item) => {
-      const i = GROUP_ORDER.indexOf(item.item_type);
-      return i === -1 ? GROUP_ORDER.length : i;
+      if (item.has_battery) return 0;
+      if (item.has_pressure) return 1;
+      if (item.item_type === 'non_expiring') return 2;
+      return 3;
     };
+    // กลุ่ม 4: วันหมดอายุใกล้สุดก่อน (ไม่มีข้อมูลวันที่ไว้ท้าย)
+    const exp = (item) => (rank(item) === 3 && item.expiry && item.expiry.nearest) ? String(item.expiry.nearest) : '9999-12-31';
     return this.items.map((item, index) => index)
-      .sort((a, b) => rank(this.items[a]) - rank(this.items[b]) || a - b);
+      .sort((a, b) => rank(this.items[a]) - rank(this.items[b])
+        || exp(this.items[a]).localeCompare(exp(this.items[b])) || a - b);
   }
 
   showCheck() {
@@ -1029,7 +1035,16 @@ class InspectionPage {
             aria-pressed="${item.used !== '' && Number(item.used) === 0}">✓ ไม่ได้ใช้</button>
         </div>`}
       </div>
-      ${this.usesPieceList(item)
+      ${this.noteCell(item, id)}`;
+  }
+
+  /** ช่องหมายเหตุ: จอกว้างแสดงเต็ม / จอแคบยุบเป็นปุ่ม "หมายเหตุ (n)" กดเพื่อกางหรือพับ (ข้อมูลไม่หาย) */
+  noteCell(item, id) {
+    const count = this.usesPieceList(item)
+      ? item.pieces.filter(p => String(p.note || '').trim()).length
+      : (item.note.trim() ? 1 : 0);
+    const open = !!item.noteOpen;
+    const body = this.usesPieceList(item)
         // หมายเหตุแยกรายชิ้น — แถวสูงเท่าแถวชิ้นในคอลัมน์ 3; เก็บรวมเป็น item.note (ชิ้นที่ N: …) เพื่อส่ง server/หน้าเติมของ
         ? `<div class="chk-c4 piece-notes">${item.pieces.map((p, i) => `
           <div class="piece-note" data-piece="${i}">
@@ -1039,7 +1054,11 @@ class InspectionPage {
         : `<div class="chk-c4">
         <label for="${id('note')}" class="sr-only">หมายเหตุ ${UI.escape(item.name)}</label>
         <textarea id="${id('note')}" rows="2" maxlength="200" data-field="note" placeholder="หมายเหตุ">${UI.escape(item.note.trim())}</textarea>
-      </div>`}`;
+      </div>`;
+    return `<div class="chk-c4-wrap${open ? ' is-open' : ''}">
+      <button type="button" class="note-toggle" data-action="note-toggle" aria-expanded="${open}">หมายเหตุ${count ? ` (${count})` : ''} <span aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+      ${body}
+    </div>`;
   }
 
   renderUnits(item) {
@@ -1236,6 +1255,13 @@ class InspectionPage {
     const item = this.items[index];
     const action = btn.dataset.action;
 
+    if (action === 'note-toggle') {
+      // พับ/กางหมายเหตุ (จอแคบ) — ไม่แตะค่า ไม่ต้องบันทึกร่าง
+      item.noteOpen = !item.noteOpen;
+      card.innerHTML = this.renderCard(item, index);
+      card.querySelector('.note-toggle + * input, .note-toggle + * textarea')?.focus();
+      return;
+    }
     if (action === 'none-used') {
       this.markNoneUsed(item);
     } else if (action === 'piece-ok' || action === 'piece-used') {
