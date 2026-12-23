@@ -7,7 +7,7 @@
 /* ---------- ตัวอักษร: เนื้อหาหลัก 18px, ไม่มีข้อความเล็กกว่า 14px ---------- */
 html { font-size: 112.5%; }   /* 1rem = 18px (เคารพการขยายตัวอักษรของเครื่อง) */
 body {
-  font-family: "Sarabun", "Noto Sans Thai", "Leelawadee UI", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-family: "TH Sarabun System", "Sarabun", "Noto Sans Thai", "Leelawadee UI", "Segoe UI", Tahoma, system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.55;
   color: #0f172a;

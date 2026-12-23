@@ -1,0 +1,10 @@
+/* ฟอนต์ระบบ: THSarabun Bold (assets/fonts) — ใช้ไฟล์ตัวหนาไฟล์เดียวกับทุกน้ำหนัก/ตัวเอียง
+   ฟอนต์สารบรรณตัวเล็กกว่าฟอนต์ทั่วไป จึงใช้ size-adjust ชดเชยให้อ่านง่าย */
+@font-face {
+  font-family: "TH Sarabun System";
+  src: url("../fonts/THSarabun-Bold.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 140%;
+}

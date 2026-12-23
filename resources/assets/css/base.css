@@ -85,7 +85,7 @@
   --z-auth-gate: 10000;
 
   /* ฟอนต์ในเครื่อง (CSP font-src 'self' — ไม่โหลดจาก Google Fonts) */
-  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", "Sarabun", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+  --font-sans: "TH Sarabun System", "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", "Sarabun", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
 
   /* ความกว้างแถบเมนูซ้าย (จอ ≥ 1024px) */
   --sidebar-w: 248px;
