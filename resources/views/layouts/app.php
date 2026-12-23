@@ -13,6 +13,7 @@
   <meta name="api-base" content="<?= escape($apiBase) ?>">
   
   <!-- Stylesheets -->
+  <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
   <link rel="stylesheet" href="<?= asset('css/base.css') ?>">
   <link rel="stylesheet" href="<?= asset('css/layout.css') ?>">
   <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
