@@ -16,7 +16,7 @@ class StockMovement extends Model
 
     protected string $table = 'refer_stock_movements';
     protected string $primaryKey = 'id';
-    protected array $fillable = ['id', 'item_id', 'car_id', 'lot_id', 'type', 'qty', 'balance_after', 'check_id', 'batch_id', 'by_user_id', 'by_name', 'reason', 'at'];
+    protected array $fillable = ['id', 'item_id', 'car_id', 'lot_id', 'type', 'qty', 'balance_after', 'check_id', 'batch_id', 'trip_id', 'by_user_id', 'by_name', 'reason', 'at'];
     protected array $casts = [];
 
     /** ยอดสุทธิที่รอบตรวจหนึ่งทำกับแต่ละ Lot (รวม REVERSAL แล้ว) — ใช้ย้อนผลเมื่อแก้รอบตรวจ */

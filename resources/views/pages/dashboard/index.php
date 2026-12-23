@@ -16,6 +16,12 @@
 </div>
 
 <!-- Inspection/Check Tab -->
+<!-- ใช้งานรถ Refer (Trip): นำรถออก → รถกลับ → ตรวจอุปกรณ์ → ปิดภารกิจ/ตัดสต็อก → รายงานสำหรับสแกน -->
+<div id="tabContentTrips" class="hidden">
+  <div id="tripsRoot"></div>
+  <div id="tripReport" class="trip-report hidden" role="dialog" aria-modal="true" aria-label="รายงานการใช้อุปกรณ์รถ Refer"></div>
+</div>
+
 <div id="tabContentCheck" class="hidden">
   <!-- ตรวจเช็กแบบทีละขั้น: 1 เลือกรถ → 2 ผู้ตรวจ/เวร → 3 ตรวจทีละหมวด → 4 สรุป → เสร็จ -->
   <div class="card wiz" id="inspectionWizard" data-help-tel="<?= escape(env('HELP_PHONE', '')) ?>">

@@ -677,6 +677,7 @@ class VehicleStockService
             'balance_after' => round($balanceAfter, 2),
             'check_id' => $ctx['check_id'] ?? null,
             'batch_id' => $ctx['batch_id'] ?? null,
+            'trip_id' => $ctx['trip_id'] ?? null,
             'by_user_id' => $ctx['by_user_id'] ?? null,
             'by_name' => mb_substr((string)($ctx['by_name'] ?? ''), 0, 255),
             'reason' => mb_substr((string)($ctx['reason'] ?? ''), 0, 500),

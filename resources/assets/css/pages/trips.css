@@ -1,0 +1,122 @@
+/* ======================================================================
+   ใช้งานรถ Refer (Trip) — Mobile first, ปุ่มใหญ่กดง่าย
+   ====================================================================== */
+#tabContentTrips { --t-ok: #166534; --t-bad: #b42318; --t-blue: #1a4f9c; --t-line: #dde3ea; --t-muted: #5b6b82; }
+#tripsRoot.is-busy { cursor: progress; }
+#tripsRoot.is-busy button { opacity: .6; }
+
+.trip-card { margin-bottom: 14px; }
+.trip-card h2 { margin: 0 0 6px; }
+.trip-card h3 { margin: 14px 0 6px; }
+.trip-note { margin: 4px 0 10px; color: var(--t-muted); }
+.trip-count { margin: 6px 0; color: var(--t-muted); font-weight: 700; }
+.trip-error { margin: 6px 0; color: var(--t-bad); font-weight: 700; min-height: 1.2em; }
+.trip-error:empty { min-height: 0; margin: 0; }
+.trip-warn { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; font-weight: 700; }
+.trip-summary { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f1f5f9; }
+
+/* ปุ่มใหญ่ */
+.trip-big { display: block; width: 100%; min-height: 56px; margin: 10px 0 0; padding: 10px 16px; border-radius: 14px; font-size: 1.1rem; font-weight: 800; }
+.trip-big.alt { background: #fff; color: var(--t-blue); border: 2px solid var(--t-blue); }
+.trip-big:disabled { opacity: .5; }
+.trip-actions { display: grid; gap: 8px; }
+.trip-cancel { margin-top: 18px; }
+
+/* การ์ดรถ */
+.trip-cars { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.trip-car { padding: 12px; border: 1.5px solid var(--t-line); border-radius: 14px; background: #fff; }
+.trip-car-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 1.15rem; }
+.trip-car-sub { color: var(--t-muted); margin-top: 2px; }
+
+/* ป้ายสถานะ */
+.trip-badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; font-weight: 800; background: #e2e8f0; color: #334155; white-space: nowrap; }
+.trip-badge.is-ok, .trip-badge.is-done { background: #dcfce7; color: #14532d; }
+.trip-badge.is-progress { background: #dbeafe; color: #1e3a8a; }
+.trip-badge.is-await { background: #fef3c7; color: #78350f; }
+.trip-badge.is-cancel { background: #fee2e2; color: #7f1d1d; }
+
+/* ตัวกรอง */
+.trip-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.trip-chips .chip-btn { min-height: 44px; }
+.trip-filter-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.trip-filter-grid label, .trip-form label { display: grid; gap: 3px; font-weight: 700; }
+.trip-filter-grid input, .trip-filter-grid select, .trip-form input, .trip-form select { width: 100%; min-height: 48px; }
+.trip-form { display: grid; gap: 10px; margin: 8px 0; }
+.trip-form small { font-weight: 400; color: var(--t-muted); }
+
+/* รายการภารกิจ */
+.trip-list { display: grid; gap: 8px; }
+.trip-item { display: grid; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border: 1.5px solid var(--t-line); border-radius: 12px; background: #fff; color: var(--ink, #0f172a); box-shadow: none; min-height: 64px; }
+.trip-item:hover { background: #f8fafc; }
+.trip-item-an { font-size: 1.3rem; font-weight: 800; }
+.trip-item-meta { color: var(--t-muted); font-weight: 400; font-size: .95rem; }
+.trip-item-go { color: var(--t-blue); font-weight: 800; justify-self: end; }
+.trip-item .trip-badge { justify-self: start; }
+
+/* หัวภารกิจ */
+.trip-an-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin: 10px 0; }
+.trip-an-label { font-weight: 800; color: var(--t-muted); }
+.trip-an-big { font-size: 2.4rem; font-weight: 800; letter-spacing: .03em; line-height: 1.1; }
+.trip-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 6px 14px; margin: 6px 0 10px; }
+.trip-dl div { padding: 6px 10px; background: #f8fafc; border-radius: 10px; }
+.trip-dl dt { color: var(--t-muted); font-size: .85rem; }
+.trip-dl dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; }
+
+/* ตรวจอุปกรณ์ */
+.trip-eq-list { display: grid; gap: 8px; }
+.trip-eq { padding: 10px 12px; border: 1.5px solid var(--t-line); border-radius: 12px; background: #fff; display: grid; gap: 8px; }
+.trip-eq.is-used { border-color: #93c5fd; background: #f5faff; }
+.trip-eq-name { display: grid; }
+.trip-eq-name small { color: var(--t-muted); font-weight: 400; }
+.trip-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.trip-seg-btn { flex: 1 1 auto; min-height: 48px; padding: 6px 14px; border-radius: 999px; background: #fff; color: #1f2937; border: 1.5px solid #cbd5e1; box-shadow: none; font-weight: 700; }
+.trip-seg-btn.on { background: #1a4f9c; border-color: #1a4f9c; color: #fff; }
+.trip-seg-btn.is-use.on { background: #166534; border-color: #166534; }
+.trip-seg-btn.is-bad.on { background: #b42318; border-color: #b42318; }
+.trip-eq-qty, .trip-eq-note { display: grid; gap: 3px; font-weight: 700; }
+.trip-eq-qty input, .trip-eq-note input { width: 100%; min-height: 48px; }
+.trip-eq-qty small { font-weight: 700; color: var(--t-muted); min-height: 1.2em; }
+
+/* ตารางสรุป */
+.trip-table-wrap { overflow-x: auto; }
+.trip-table { width: 100%; border-collapse: collapse; }
+.trip-table th, .trip-table td { padding: 8px 10px; border-bottom: 1px solid var(--t-line); text-align: left; vertical-align: top; }
+.trip-table th { background: #1B4F8F; color: #fff; white-space: nowrap; }
+.trip-table .num { text-align: right; white-space: nowrap; }
+
+/* ---------- รายงาน (Scan View) — เต็มจอ ตัวใหญ่ contrast สูง ---------- */
+body.trip-report-open { overflow: hidden; }
+.trip-report { position: fixed; inset: 0; z-index: 1000; background: #fff; color: #000; overflow-y: auto; -webkit-overflow-scrolling: touch; --trip-scale: 1; }
+.trip-report.hidden { display: none; }
+.trip-report-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 10px; background: #111827; }
+.trip-report-bar button { min-width: 64px; min-height: 48px; margin: 0; padding: 6px 14px; border-radius: 10px; background: #fff; color: #111827; border: 0; font-weight: 800; box-shadow: none; }
+.trip-report-body { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; font-size: calc(1.15rem * var(--trip-scale)); line-height: 1.35; }
+.trip-report-org { text-align: center; font-weight: 700; color: #1f2937; }
+.trip-report-title { text-align: center; font-weight: 800; margin-bottom: 6px; font-size: 1.1em; }
+.trip-report-ids { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 6px 0 10px; }
+.trip-report-id { text-align: center; min-width: 0; }
+.trip-report-id span { display: block; font-weight: 800; letter-spacing: .2em; }
+.trip-report-id b { display: block; font-weight: 900; line-height: 1.1; letter-spacing: .04em; font-size: calc(2.2rem * var(--trip-scale)); overflow-wrap: anywhere; }
+.trip-report-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #d1d5db; }
+.trip-report-row span { color: #374151; }
+.trip-report-row b { text-align: right; font-weight: 900; font-size: 1.1em; overflow-wrap: anywhere; }
+.trip-report-h { margin: 18px 0 6px; padding: 6px 10px; background: #000; color: #fff; font-weight: 900; }
+.trip-report-h.small { background: #374151; font-size: .9em; }
+.trip-report-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid #d1d5db; font-weight: 800; font-size: 1.1em; }
+.trip-report-item .q { text-align: right; font-size: 1.15em; }
+.trip-report-item .m { grid-column: 1 / -1; font-weight: 400; color: #374151; }
+.trip-report-item em { font-weight: 400; font-style: normal; color: #b42318; }
+.trip-report-none { padding: 10px 0; font-weight: 700; }
+.trip-report-foot { margin-top: 18px; color: #6b7280; font-size: .75em; text-align: center; overflow-wrap: anywhere; }
+
+@media (min-width: 761px) {
+  .trip-actions { grid-template-columns: 1fr 1fr; }
+  .trip-big { width: auto; min-width: 240px; }
+  .trip-actions .trip-big { width: 100%; }
+}
+@media print { .trip-report-bar { display: none; } }
+
+/* ---- ใช้งานรถ Refer: หัวข้อ "บันทึกนำส่ง" + หน้าตรวจอุปกรณ์ที่สำเนามาจากหน้าเช็กปกติ ---- */
+.trip-title { font-size: clamp(1.7rem, 5vw, 2.4rem); font-weight: 800; margin: 10px 0 4px; line-height: 1.15; overflow-wrap: anywhere; }
+#tripChkHost { margin-top: 8px; }
+#tripChkHost .wiz-step { padding: 0; }

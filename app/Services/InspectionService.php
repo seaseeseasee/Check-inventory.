@@ -316,6 +316,7 @@ class InspectionService
     {
         $items = $this->itemModel->getActiveByVehicle($carId);
         $details = $this->stock->detailsForItems($items);
+        $tripUsed = $this->tripUsedSinceLastCheck($carId);
 
         $state = [];
         foreach ($payload ?? [] as $line) {
@@ -416,7 +417,29 @@ class InspectionService
                 'lot_usage' => $s['lot_usage'] ?? null,
                 'lot_counts' => $s['lot_counts'] ?? null,
                 'lot_used' => $s['lot_used'] ?? null,
+                // ยอดที่ตัดไปแล้วจากการใช้งานรถ Refer (Trip) หลังรอบตรวจล่าสุด — ยอดบนรถหักให้แล้ว ไม่ต้องกรอก "ใช้ไป" ซ้ำ
+                'trip_used' => $tripUsed[$itemId] ?? 0,
             ];
+        }
+        return $out;
+    }
+
+    /** ยอดที่ Trip ตัดจากรถนี้หลังรอบตรวจล่าสุดเสร็จ: [item_id => qty] (อ่านอย่างเดียว ใช้แสดงป้ายเตือนกันกรอกซ้ำ) */
+    private function tripUsedSinceLastCheck(string $carId): array
+    {
+        $db = \App\Config\Database::getConnection();
+        $last = $db->prepare('SELECT MAX(completed_at) FROM refer_checks WHERE car_id = ?');
+        $last->execute([$carId]);
+        $since = (string)($last->fetchColumn() ?: '');
+        $sql = "SELECT item_id, ROUND(-SUM(qty), 2) AS used FROM refer_stock_movements
+                 WHERE car_id = ? AND trip_id IS NOT NULL AND type = 'USE'" . ($since !== '' ? ' AND at > ?' : '') . ' GROUP BY item_id';
+        $stmt = $db->prepare($sql);
+        $stmt->execute($since !== '' ? [$carId, $since] : [$carId]);
+        $out = [];
+        foreach ($stmt->fetchAll() as $r) {
+            if ((float)$r['used'] > 0) {
+                $out[(string)$r['item_id']] = (float)$r['used'];
+            }
         }
         return $out;
     }

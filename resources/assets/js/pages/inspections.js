@@ -42,6 +42,12 @@ const STEP_HELP = {
 };
 
 class InspectionPage {
+  // จุดเดียวที่อ่านองค์ประกอบหน้า — หน้านี้ใช้ DOM เดิมของแท็บตรวจเช็ก; หน้า "ใช้งานรถ Refer" (TripCheckPage) สืบทอดคลาสนี้
+  // แล้วเปลี่ยนเป็นชุด id ของตัวเอง เพื่อใช้การ์ด/กติกาตรวจเดียวกันโดยไม่ชนกับหน้าตรวจเช็กปกติ
+  byId(id) { return document.getElementById(id); }
+  qs(selector) { return document.querySelector(selector); }
+  qsa(selector) { return document.querySelectorAll(selector); }
+
   constructor() {
     this.session = null;          // {mode, id, car_id, check_date, shift_code, revision, results}
     this.items = [];
@@ -78,8 +84,8 @@ class InspectionPage {
       this.shiftStatus = shiftRes.data || null;
       window.vehicleRef.remember(this.vehicles);
 
-      const dateEl = document.getElementById('inspectionDate');
-      const shiftEl = document.getElementById('inspectionShift');
+      const dateEl = this.byId('inspectionDate');
+      const shiftEl = this.byId('inspectionShift');
       if (this.shiftStatus && dateEl && !dateEl.value) {
         dateEl.value = this.shiftStatus.current.check_date;
         dateEl.max = this.shiftStatus.current.check_date;
@@ -100,21 +106,21 @@ class InspectionPage {
   }
 
   bindEvents() {
-    document.getElementById('inspectionStartForm')?.addEventListener('submit', (e) => this.handleStartInspection(e));
-    document.getElementById('inspectionDate')?.addEventListener('change', () => {
+    this.byId('inspectionStartForm')?.addEventListener('submit', (e) => this.handleStartInspection(e));
+    this.byId('inspectionDate')?.addEventListener('change', () => {
       this.renderDateText();
       this.refreshShiftStatus();
     });
-    document.getElementById('inspectionNurseSearch')?.addEventListener('input', () => this.renderNurseList());
-    document.getElementById('inspectionNurseList')?.addEventListener('click', (e) => {
+    this.byId('inspectionNurseSearch')?.addEventListener('input', () => this.renderNurseList());
+    this.byId('inspectionNurseList')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-nurse-id]');
       if (btn) this.selectNurse(btn.dataset.nurseId);
     });
-    document.querySelector('#inspectionStepWho .wiz-shift')?.addEventListener('click', (e) => {
+    this.qs('#inspectionStepWho .wiz-shift')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-shift]');
       if (btn) this.setShift(btn.dataset.shift);
     });
-    document.getElementById('inspectionSummary')?.addEventListener('click', (e) => {
+    this.byId('inspectionSummary')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-goto]');
       if (btn) this.editItem(Number(btn.dataset.goto));
     });
@@ -122,14 +128,14 @@ class InspectionPage {
       if (e.key === 'Escape') this.closeHelp();
     });
 
-    const table = document.getElementById('inspectionItemTable');
+    const table = this.byId('inspectionItemTable');
     if (table) {
       table.addEventListener('input', (e) => this.onFieldInput(e));
       table.addEventListener('click', (e) => this.onCardClick(e));
     }
 
     // ค้นหา / กรอง ในหน้าตรวจ (ซ่อนการ์ด — ค่าที่กรอกไว้ไม่หาย)
-    const search = document.getElementById('inspectionSearch');
+    const search = this.byId('inspectionSearch');
     search?.addEventListener('input', UI.debounce(() => {
       this.filter.q = search.value.trim().toLowerCase();
       this.applyFilter();
@@ -142,7 +148,7 @@ class InspectionPage {
         this.applyFilter();
       }
     });
-    document.getElementById('inspectionTools')?.addEventListener('click', (e) => {
+    this.byId('inspectionTools')?.addEventListener('click', (e) => {
       const status = e.target.closest('[data-chk-status]');
       const type = e.target.closest('[data-chk-type]');
       if (status) this.filter.status = status.dataset.chkStatus;
@@ -158,25 +164,25 @@ class InspectionPage {
     this.step = step;
     const sections = { car: 'Car', who: 'Who', check: 'Check', summary: 'Summary', done: 'Done' };
     Object.entries(sections).forEach(([key, name]) => {
-      document.getElementById('inspectionStep' + name)?.classList.toggle('hidden', key !== step);
+      this.byId('inspectionStep' + name)?.classList.toggle('hidden', key !== step);
     });
 
     const no = STEP_NO[step];
-    const text = document.getElementById('inspectionStepText');
+    const text = this.byId('inspectionStepText');
     if (text) {
       text.textContent = no
         ? `ขั้นที่ ${no} จาก ${STEP_COUNT}`
         : 'เสร็จเรียบร้อย';
     }
-    document.querySelectorAll('#inspectionStepDots li').forEach((dot, i) => {
+    this.qsa('#inspectionStepDots li').forEach((dot, i) => {
       dot.classList.toggle('on', no ? i < no : true);
     });
 
     // แถบย้อนกลับ/ช่วยเหลือติดใต้หัวเว็บ — ความสูงหัวเว็บต่างกันตามจอ จึงวัดจริง
-    const appTop = document.querySelector('.app-top');
+    const appTop = this.qs('.app-top');
     if (appTop) document.documentElement.style.setProperty('--app-top-h', appTop.offsetHeight + 'px');
 
-    const back = document.getElementById('inspectionBackBtn');
+    const back = this.byId('inspectionBackBtn');
     if (back) {
       back.classList.toggle('hidden', step === 'done');
       back.textContent = step === 'car' ? '← หน้าแรก' : '← ย้อนกลับ';
@@ -203,11 +209,11 @@ class InspectionPage {
   }
 
   openHelp() {
-    const overlay = document.getElementById('inspectionHelp');
-    const body = document.getElementById('inspectionHelpBody');
-    const call = document.getElementById('inspectionHelpCall');
+    const overlay = this.byId('inspectionHelp');
+    const body = this.byId('inspectionHelpBody');
+    const call = this.byId('inspectionHelpCall');
     if (!overlay || !body) return;
-    const tel = (document.getElementById('inspectionWizard')?.dataset.helpTel || '').trim();
+    const tel = (this.byId('inspectionWizard')?.dataset.helpTel || '').trim();
     body.innerHTML = `<p class="help-lead">หน้านี้ทำอย่างไร</p><ol class="help-steps">${(STEP_HELP[this.step] || []).map(t => `<li>${UI.escape(t)}</li>`).join('')}</ol>`
       + (tel ? '' : '<p class="help-lead">ถ้ายังไม่แน่ใจ กรุณาสอบถามหัวหน้าเวรได้เลย</p>');
     if (call) {
@@ -220,7 +226,7 @@ class InspectionPage {
   }
 
   closeHelp() {
-    document.getElementById('inspectionHelp')?.classList.add('hidden');
+    this.byId('inspectionHelp')?.classList.add('hidden');
   }
 
   checkUrlParams() {
@@ -236,7 +242,7 @@ class InspectionPage {
   // ---------------- หน้าเริ่มตรวจ ----------------
 
   async refreshShiftStatus() {
-    const date = document.getElementById('inspectionDate')?.value;
+    const date = this.byId('inspectionDate')?.value;
     try {
       const res = await window.staffApi.getShiftStatus(date);
       this.shiftStatus = res.data;
@@ -252,7 +258,7 @@ class InspectionPage {
   }
 
   renderVehicleSelection() {
-    const container = document.getElementById('inspectionCarGrid');
+    const container = this.byId('inspectionCarGrid');
     if (!container) return;
 
     // รถ "งดใช้งาน" ยังอยู่ในทะเบียน/ประวัติ แต่ไม่อยู่ในรอบตรวจ — server ตรวจซ้ำที่ startInspection
@@ -291,19 +297,19 @@ class InspectionPage {
       return;
     }
     this.selectedCarId = String(carId);
-    document.querySelectorAll('#inspectionCarGrid .car-symbol').forEach(btn => {
+    this.qsa('#inspectionCarGrid .car-symbol').forEach(btn => {
       btn.setAttribute('aria-pressed', btn.dataset.carId === this.selectedCarId);
     });
-    const picked = document.getElementById('inspectionPickedCar');
+    const picked = this.byId('inspectionPickedCar');
     if (picked && vehicle) picked.innerHTML = `รถที่เลือก: ${window.vehicleChip(vehicle)}`;
     this.renderShiftHint();
     this.goStep('who');
   }
 
   setShift(code) {
-    const input = document.getElementById('inspectionShift');
+    const input = this.byId('inspectionShift');
     if (input) input.value = code || '';
-    document.querySelectorAll('#inspectionStepWho [data-shift]').forEach(btn => {
+    this.qsa('#inspectionStepWho [data-shift]').forEach(btn => {
       const on = btn.dataset.shift === code;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
@@ -312,16 +318,16 @@ class InspectionPage {
   }
 
   renderDateText() {
-    const date = document.getElementById('inspectionDate')?.value;
-    const el = document.getElementById('inspectionDateText');
+    const date = this.byId('inspectionDate')?.value;
+    const el = this.byId('inspectionDateText');
     if (el) el.textContent = date ? UI.formatDateThai(date) : '-';
   }
 
   renderShiftHint() {
-    const hint = document.getElementById('inspectionShiftHint');
-    const btn = document.getElementById('inspectionStartBtn');
+    const hint = this.byId('inspectionShiftHint');
+    const btn = this.byId('inspectionStartBtn');
     if (!hint) return;
-    const shift = document.getElementById('inspectionShift')?.value;
+    const shift = this.byId('inspectionShift')?.value;
     if (!this.selectedCarId || !shift) {
       hint.textContent = '';
       if (btn) btn.textContent = 'เริ่มตรวจ →';
@@ -340,7 +346,7 @@ class InspectionPage {
   }
 
   renderNurseSelect() {
-    const input = document.getElementById('inspectionNurse');
+    const input = this.byId('inspectionNurse');
     if (!input) return;
     this.applyInspectorLock(input);
     if (!this.inspectorLocked && !input.value) {
@@ -353,14 +359,14 @@ class InspectionPage {
 
   // รายชื่อเป็นปุ่มใหญ่ (แทน dropdown) — คนที่เลือกล่าสุดขึ้นก่อน, ค้นหาด้วยชื่อหรือแผนก
   renderNurseList() {
-    const list = document.getElementById('inspectionNurseList');
-    const picker = document.getElementById('inspectionNursePicker');
+    const list = this.byId('inspectionNurseList');
+    const picker = this.byId('inspectionNursePicker');
     if (!list) return;
     if (picker) picker.classList.toggle('hidden', this.inspectorLocked || this.inspectorLockError);
     if (this.inspectorLocked || this.inspectorLockError) return;
 
-    const selected = document.getElementById('inspectionNurse')?.value || '';
-    const query = (document.getElementById('inspectionNurseSearch')?.value || '').trim().toLowerCase();
+    const selected = this.byId('inspectionNurse')?.value || '';
+    const query = (this.byId('inspectionNurseSearch')?.value || '').trim().toLowerCase();
     const matches = this.nurses
       .filter(n => n.active)
       .filter(n => !query || `${n.name} ${n.department || ''}`.toLowerCase().includes(query))
@@ -381,7 +387,7 @@ class InspectionPage {
   }
 
   selectNurse(nurseId) {
-    const input = document.getElementById('inspectionNurse');
+    const input = this.byId('inspectionNurse');
     if (!input || this.inspectorLocked) return;
     input.value = String(nurseId);
     try { localStorage.setItem(LAST_NURSE_KEY, String(nurseId)); } catch (error) { /* ไม่จำก็ได้ */ }
@@ -400,7 +406,7 @@ class InspectionPage {
 
   // Staff ถูกล็อกกับพยาบาลที่ผูกกับบัญชี (server บังคับซ้ำที่ StaffController::startInspection)
   applyInspectorLock(input) {
-    const note = document.getElementById('inspectionNurseLock');
+    const note = this.byId('inspectionNurseLock');
     const user = this.getCurrentUserSafe();
     this.inspectorLocked = false;
     this.inspectorLockError = false;
@@ -441,9 +447,9 @@ class InspectionPage {
       window.toast.error('บัญชีนี้ยังไม่ได้เชื่อมโยงรายชื่อพยาบาล กรุณาติดต่อผู้ดูแลระบบ');
       return;
     }
-    const nurseId = document.getElementById('inspectionNurse')?.value;
-    const shift = document.getElementById('inspectionShift')?.value;
-    const date = document.getElementById('inspectionDate')?.value;
+    const nurseId = this.byId('inspectionNurse')?.value;
+    const shift = this.byId('inspectionShift')?.value;
+    const date = this.byId('inspectionDate')?.value;
     if (!this.selectedCarId) {
       this.goStep('car');
       window.toast.warning('กรุณาเลือกรถก่อนนะครับ');
@@ -451,7 +457,7 @@ class InspectionPage {
     }
     if (!nurseId) {
       window.toast.warning('กรุณาแตะชื่อผู้ตรวจก่อนนะครับ');
-      document.getElementById('inspectionNurseSearch')?.focus();
+      this.byId('inspectionNurseSearch')?.focus();
       return;
     }
     if (!shift || !date) {
@@ -459,7 +465,7 @@ class InspectionPage {
       return;
     }
 
-    const btn = document.getElementById('inspectionStartBtn');
+    const btn = this.byId('inspectionStartBtn');
     UI.setLoading(btn, true);
     try {
       const res = await window.staffApi.startInspection({
@@ -497,18 +503,18 @@ class InspectionPage {
         <span class="info-pill is-date">${UI.escape(UI.formatDateThai(data.check_date))}</span>
         <span class="info-pill is-shift shift-badge">${UI.escape(SHIFT_LABEL[data.shift_code] || data.shift_name)}</span>`;
     ['inspectionLoginInfo', 'inspectionSummaryInfo'].forEach(id => {
-      const el = document.getElementById(id);
+      const el = this.byId(id);
       if (el) el.innerHTML = infoHtml;
     });
     // เวรเช้า/บ่าย/ดึก: แสดงผลอย่างเดียวว่าตรวจเวรไหน (เปลี่ยนเวรทำที่ขั้นที่ 2 — ร่างผูกกับเวร)
-    const shifts = document.getElementById('inspectionShiftPills');
+    const shifts = this.byId('inspectionShiftPills');
     if (shifts) {
       shifts.innerHTML = Object.entries(SHIFT_LABEL).map(([code, label]) => {
         const on = code === data.shift_code;
         return `<span class="shift-pill shift-${code}${on ? ' on' : ''}"${on ? ' aria-current="true"' : ''}>${on ? '● ' : ''}${UI.escape(label)}</span>`;
       }).join('');
     }
-    const modeNote = document.getElementById('inspectionModeNote');
+    const modeNote = this.byId('inspectionModeNote');
     if (modeNote) {
       const text = {
         edit: `แก้ไขรายการตรวจเดิม (ครั้งที่แก้ #${data.revision}) — เมื่อบันทึก ระบบจะคำนวณยอดใหม่จากส่วนต่าง ไม่หักซ้ำ และเก็บค่าเดิมไว้ในประวัติ`,
@@ -550,7 +556,7 @@ class InspectionPage {
 
   resetFilter() {
     this.filter = { q: '', status: 'all', type: '' };
-    const search = document.getElementById('inspectionSearch');
+    const search = this.byId('inspectionSearch');
     if (search) search.value = '';
   }
 
@@ -571,23 +577,23 @@ class InspectionPage {
    */
   applyFilter() {
     let shown = 0;
-    document.querySelectorAll('#inspectionItemTable .check-card[data-index]').forEach(card => {
+    this.qsa('#inspectionItemTable .check-card[data-index]').forEach(card => {
       const match = this.matchesFilter(Number(card.dataset.index));
       card.hidden = !match;
       if (match) shown++;
     });
-    document.querySelectorAll('#inspectionTools [data-chk-status]').forEach(btn => {
+    this.qsa('#inspectionTools [data-chk-status]').forEach(btn => {
       const on = btn.dataset.chkStatus === this.filter.status;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
     });
-    document.querySelectorAll('#inspectionTools [data-chk-type]').forEach(btn => {
+    this.qsa('#inspectionTools [data-chk-type]').forEach(btn => {
       const on = btn.dataset.chkType === this.filter.type;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
     });
     const filtering = !!(this.filter.q || this.filter.type || this.filter.status !== 'all');
-    document.getElementById('inspectionFilterEmpty')?.classList.toggle('hidden', !(filtering && this.items.length && shown === 0));
+    this.byId('inspectionFilterEmpty')?.classList.toggle('hidden', !(filtering && this.items.length && shown === 0));
     this.updateCounts();
   }
 
@@ -607,8 +613,8 @@ class InspectionPage {
       if (this.isOpen(result)) counts.open++;
       if (ISSUE_RESULTS.includes(result)) counts.issue++;
     });
-    document.querySelectorAll('#inspectionTools [data-chk-count]').forEach(b => { b.textContent = counts[b.dataset.chkCount] ?? 0; });
-    document.querySelectorAll('#inspectionTools [data-chk-tcount]').forEach(b => { b.textContent = tcounts[b.dataset.chkTcount] ?? 0; });
+    this.qsa('#inspectionTools [data-chk-count]').forEach(b => { b.textContent = counts[b.dataset.chkCount] ?? 0; });
+    this.qsa('#inspectionTools [data-chk-tcount]').forEach(b => { b.textContent = tcounts[b.dataset.chkTcount] ?? 0; });
   }
 
   initItemState(item) {
@@ -823,7 +829,7 @@ class InspectionPage {
   // ---------------- แสดงผล ----------------
 
   renderList() {
-    const container = document.getElementById('inspectionItemTable');
+    const container = this.byId('inspectionItemTable');
     if (!container) return;
     container.innerHTML = this.order.length
       ? this.order.map(index => `<div class="check-card" data-index="${index}">${this.renderCard(this.items[index], index)}</div>`).join('')
@@ -875,6 +881,7 @@ class InspectionPage {
         <span class="type-badge type-${UI.escape(item.item_type)}">${this.typeBadge(item)}</span>
         <span class="result-chip result-${ev.result}" data-role="chip">${this.chipHtml(ev.result)}</span>
         <span data-role="expflag">${this.expFlag(item)}</span>
+        ${Number(item.trip_used) > 0 ? `<span class="trip-used-flag" title="ยอดบนรถหักให้แล้ว ไม่ต้องกรอก ใช้ไป/หายไป ซ้ำ">ตัดแล้วจากการใช้รถ Refer ${UI.escape(this.fmt(Number(item.trip_used)))}</span>` : ''}
       </div>
       ${this.usesPieceList(item)
         // ชื่ออุปกรณ์ที่อยู่บนรถ 1 บรรทัดต่อ 1 ชิ้นจริง (ชื่อซ้ำแสดงซ้ำ ไม่รวม) + มาตรฐาน
@@ -1099,7 +1106,7 @@ class InspectionPage {
   }
 
   refreshCard(index, opts = {}) {
-    const card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
+    const card = this.qs(`#inspectionItemTable .check-card[data-index="${index}"]`);
     if (!card) return;
     const ev = this.evaluate(this.items[index]);
     const chip = card.querySelector('[data-role="chip"]');
@@ -1130,15 +1137,15 @@ class InspectionPage {
     const total = this.items.length;
     const left = this.items.filter(item => this.isOpen(this.evaluate(item).result)).length;
     const done = total - left;
-    const bar = document.getElementById('inspectionProgressBar');
+    const bar = this.byId('inspectionProgressBar');
     if (bar) bar.style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
-    const ptext = document.getElementById('inspectionProgressText');
+    const ptext = this.byId('inspectionProgressText');
     if (ptext) ptext.textContent = `${done}/${total}`;
     this.renderExpAlert();
-    const sub = document.getElementById('inspectionGroupSub');
+    const sub = this.byId('inspectionGroupSub');
     if (sub) sub.textContent = left ? `ตรวจแล้ว ${done} จาก ${total} รายการ · เหลืออีก ${left} รายการ` : `ตรวจครบทั้ง ${total} รายการแล้ว ✓`;
     // แถบล่างติดจอ: เห็นความคืบหน้าตลอดขณะเลื่อนดูการ์ด
-    const hint = document.getElementById('inspectionSaveHint');
+    const hint = this.byId('inspectionSaveHint');
     if (hint) hint.textContent = left ? `ตรวจแล้ว ${done}/${total} — เหลืออีก ${left} รายการ` : `ครบ ${total}/${total} แล้ว กดปุ่มด้านล่างได้เลย`;
     this.updateCounts();
   }
@@ -1148,7 +1155,7 @@ class InspectionPage {
    * แสดงผลอย่างเดียว: badge ชื่ออุปกรณ์ + วันหมดอายุ (หมดอายุแล้ว = แดง, ใกล้หมด = ชมพู)
    */
   renderExpAlert() {
-    const box = document.getElementById('inspectionExpAlert');
+    const box = this.byId('inspectionExpAlert');
     if (!box) return;
     const badges = [];
     let pieces = 0;
@@ -1341,13 +1348,13 @@ class InspectionPage {
   }
 
   focusCard(index) {
-    let card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
+    let card = this.qs(`#inspectionItemTable .check-card[data-index="${index}"]`);
     if (!card) return;
     if (card.hidden) {
       // การ์ดถูกตัวกรองซ่อน → ล้างตัวกรองแล้วค่อยพาไป
       this.resetFilter();
       this.applyFilter();
-      card = document.querySelector(`#inspectionItemTable .check-card[data-index="${index}"]`);
+      card = this.qs(`#inspectionItemTable .check-card[data-index="${index}"]`);
     }
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.classList.add('is-focus');
@@ -1380,14 +1387,14 @@ class InspectionPage {
   scheduleDraft() {
     if (!this.session || this.session.mode === 'edit') return;   // รายการที่บันทึกแล้วไม่มีร่าง
     clearTimeout(this.draftTimer);
-    const note = document.getElementById('inspectionAutosaveNote');
+    const note = this.byId('inspectionAutosaveNote');
     if (note) note.textContent = 'กำลังจะบันทึกร่าง…';
     this.draftTimer = setTimeout(() => this.saveDraft(), 1500);
   }
 
   async saveDraft() {
     if (!this.session || this.session.mode === 'edit') return;
-    const note = document.getElementById('inspectionAutosaveNote');
+    const note = this.byId('inspectionAutosaveNote');
     try {
       await window.staffApi.saveDraft({ car_id: this.session.car_id, results: this.payloadLines() });
       if (note) note.textContent = 'บันทึกร่างอัตโนมัติแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -1398,7 +1405,7 @@ class InspectionPage {
 
   // หน้าสรุปก่อนส่ง: แสดงเฉพาะรายการที่ต้องสนใจ (ใช้ไป / ต้องเติม / ไม่พร้อมใช้ / แบตหรือแรงดันต่ำ) พร้อมปุ่มแก้ไข
   showSummary() {
-    const container = document.getElementById('inspectionSummary');
+    const container = this.byId('inspectionSummary');
     if (container) {
       const unitOf = (item) => (item.unit ? ' ' + item.unit : '');
       const evs = this.items.map((item, index) => ({ item, index, ev: this.evaluate(item) }));
@@ -1422,7 +1429,7 @@ class InspectionPage {
           </div>`).join('')
         + (groups.length ? '' : '<div class="sum-block is-ok"><p class="sum-title">ไม่มีของที่ใช้ไปหรือขาด</p></div>');
 
-      const submit = document.getElementById('inspectionSubmitBtn');
+      const submit = this.byId('inspectionSubmitBtn');
       if (submit) submit.disabled = open.length > 0;
     }
     this.goStep('summary');
@@ -1440,7 +1447,7 @@ class InspectionPage {
 
     clearTimeout(this.draftTimer);
     this.submitting = true;
-    const btn = document.getElementById('inspectionSubmitBtn');
+    const btn = this.byId('inspectionSubmitBtn');
     UI.setLoading(btn, true);
     try {
       const res = await window.staffApi.submitInspection({
@@ -1452,7 +1459,7 @@ class InspectionPage {
       });
       const refill = (res.data || {}).refill || {};
       const vehicle = this.vehicles.find(v => String(v.id) === String(this.session.car_id));
-      const doneText = document.getElementById('inspectionDoneText');
+      const doneText = this.byId('inspectionDoneText');
       if (doneText) {
         doneText.textContent = `รถ ${vehicle ? vehiclePlate(vehicle) : this.session.car_name || ''} · ${SHIFT_LABEL[this.session.shift_code] || ''} — `
           + (refill.created
