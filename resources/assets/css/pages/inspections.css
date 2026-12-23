@@ -201,7 +201,8 @@
    หน้าตรวจแบบตาราง (Compact Table) — เฉพาะขั้นที่ 3 (#inspectionStepCheck)
    เปลี่ยนเฉพาะหน้าตา: field / ปุ่ม / ค่า / การคำนวณ เหมือนเดิม
    ====================================================================== */
-#inspectionStepCheck {
+#inspectionStepCheck ,
+#tripChkStepCheck {
   --p-blue: #1E40AF;      /* ใช้ได้ */
   --p-sky: #7DD3FC;       /* ใช้วันนี้ / หัวตาราง */
   --p-red: #DC2626;       /* ขาด */
@@ -214,24 +215,31 @@
 }
 
 /* ---- หัว: แถบความคืบหน้า ---- */
-#inspectionStepCheck .chk-progress { position: relative; margin: 2px 0 10px; }
-#inspectionStepCheck .chk-progress-track { height: 26px; border-radius: 999px; background: #E0F2FE; overflow: hidden; }
-#inspectionStepCheck .chk-progress-track i { display: block; height: 100%; width: 0; border-radius: 999px; background: #38BDF8; transition: width .25s ease; }
-#inspectionStepCheck #inspectionProgressText {
+#inspectionStepCheck .chk-progress ,
+#tripChkStepCheck .chk-progress { position: relative; margin: 2px 0 10px; }
+#inspectionStepCheck .chk-progress-track ,
+#tripChkStepCheck .chk-progress-track { height: 26px; border-radius: 999px; background: #E0F2FE; overflow: hidden; }
+#inspectionStepCheck .chk-progress-track i ,
+#tripChkStepCheck .chk-progress-track i { display: block; height: 100%; width: 0; border-radius: 999px; background: #38BDF8; transition: width .25s ease; }
+#inspectionStepCheck #inspectionProgressText ,
+#tripChkStepCheck #tripChkProgressText {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-weight: 800; color: var(--p-ink); font-size: 0.95rem;
 }
 
 /* ---- หัว: pill ข้อมูลรอบตรวจ + เวร (แสดงผลอย่างเดียว) ---- */
-#inspectionStepCheck .chk-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-#inspectionStepCheck .chk-head .top-info { gap: 8px; }
+#inspectionStepCheck .chk-head ,
+#tripChkStepCheck .chk-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#inspectionStepCheck .chk-head .top-info ,
+#tripChkStepCheck .chk-head .top-info { gap: 8px; }
 .info-pill { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-weight: 700; }
 .info-pill.is-plate { padding: 0; background: transparent; }
 .info-pill.is-plate .vehicle-chip, .info-pill.is-plate .plate-chip { border-radius: 999px; }
 .info-pill.is-nurse { background: #BBF7D0; color: #14532D; }
 .info-pill.is-date { background: #E9D5FF; color: #4C1D95; }
 .info-pill.is-shift { background: #FED7AA; color: #7C2D12; }
-#inspectionStepCheck .chk-shifts { display: flex; gap: 6px; flex-wrap: wrap; }
+#inspectionStepCheck .chk-shifts ,
+#tripChkStepCheck .chk-shifts { display: flex; gap: 6px; flex-wrap: wrap; }
 .shift-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 3px 14px; border-radius: 999px; font-weight: 700; font-size: 0.9rem; opacity: 0.4; }
 .shift-pill.on { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; }
 .shift-pill.shift-morning { background: #FDBA74; color: #7C2D12; }
@@ -269,15 +277,21 @@
   display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px;
   padding: 4px 8px; border-radius: 14px; background: var(--p-sky); color: #0C4A6E; font-weight: 700; font-size: 0.9rem; line-height: 1.2;
 }
-#inspectionItemTable.chk-table { display: block; }
-#inspectionItemTable .check-card {
+#inspectionItemTable.chk-table ,
+#tripChkItemTable.chk-table { display: block; }
+#inspectionItemTable .check-card ,
+#tripChkItemTable .check-card {
   display: grid; grid-template-columns: 1.35fr 0.75fr 1.7fr 1fr; gap: 8px; align-items: start;
   margin: 0; padding: 12px 8px; border: 0; border-bottom: 1px solid var(--p-gray); border-radius: 0; background: #fff; box-shadow: none;
 }
-#inspectionItemTable .check-card:has([data-exp="1"]) { background: var(--p-orange-bg); border-radius: 14px; border-bottom-color: transparent; margin: 4px 0; }
-#inspectionItemTable .check-card.is-focus { box-shadow: 0 0 0 3px #FDE68A; border-radius: 14px; }
-#inspectionItemTable .check-msg { grid-column: 1 / -1; margin: 0; }
-#inspectionItemTable .check-msg.msg-pending { font-weight: 400; }
+#inspectionItemTable .check-card:has([data-exp="1"]) ,
+#tripChkItemTable .check-card:has([data-exp="1"]) { background: var(--p-orange-bg); border-radius: 14px; border-bottom-color: transparent; margin: 4px 0; }
+#inspectionItemTable .check-card.is-focus ,
+#tripChkItemTable .check-card.is-focus { box-shadow: 0 0 0 3px #FDE68A; border-radius: 14px; }
+#inspectionItemTable .check-msg ,
+#tripChkItemTable .check-msg { grid-column: 1 / -1; margin: 0; }
+#inspectionItemTable .check-msg.msg-pending ,
+#tripChkItemTable .check-msg.msg-pending { font-weight: 400; }
 
 /* คอลัมน์ 1: ชื่อ / ประเภท / สถานะ / EXP */
 .chk-c1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
@@ -306,60 +320,91 @@
 .pill-today { background: var(--p-sky); color: #0C4A6E; border: 2px solid #0EA5E9; }
 .pill-expired { background: #EA580C; color: #fff; }
 .pill-unknown { background: #E5E7EB; color: #374151; }
-#inspectionItemTable .check-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; align-items: center; }
-#inspectionItemTable .stepper { gap: 4px; }
-#inspectionItemTable .stepper button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 12px; font-size: 1.3rem; box-shadow: none; }
-#inspectionItemTable .stepper input { height: 44px; min-height: 44px; font-size: 1.15rem !important; border-radius: 12px; }
-#inspectionItemTable .confirm-btn {
+#inspectionItemTable .check-grid ,
+#tripChkItemTable .check-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; align-items: center; }
+#inspectionItemTable .stepper ,
+#tripChkItemTable .stepper { gap: 4px; }
+#inspectionItemTable .stepper button ,
+#tripChkItemTable .stepper button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 12px; font-size: 1.3rem; box-shadow: none; }
+#inspectionItemTable .stepper input ,
+#tripChkItemTable .stepper input { height: 44px; min-height: 44px; font-size: 1.15rem !important; border-radius: 12px; }
+#inspectionItemTable .confirm-btn ,
+#tripChkItemTable .confirm-btn {
   width: auto; min-height: 44px; margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 0.95rem;
   border: 2px solid #16A34A; background: #fff; color: #16A34A; box-shadow: none;
 }
-#inspectionItemTable .confirm-btn.on { background: #16A34A; color: #fff; }
+#inspectionItemTable .confirm-btn.on ,
+#tripChkItemTable .confirm-btn.on { background: #16A34A; color: #fff; }
 
 /* คอลัมน์ 4: หมายเหตุ */
 .chk-c4 input { width: 100%; margin: 0; min-height: 56px; border: 0; border-radius: 14px; background: var(--p-gray); }
 .chk-c4 input:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
 
 /* เครื่อง/ถัง ในคอลัมน์ 3 — ปุ่มเส้นบาง เติมสีเฉพาะที่เลือก */
-#inspectionItemTable .unit-list { gap: 0; margin: 0; }
-#inspectionItemTable .unit-row { padding: 6px 0; background: transparent; border-radius: 0; border-bottom: 1px dashed var(--p-gray); }
-#inspectionItemTable .unit-row:last-child { border-bottom: 0; }
-#inspectionItemTable .unit-row.untouched { outline: 0; }
-#inspectionItemTable .unit-row.untouched > .unit-name:first-child::after { content: " · ยังไม่ตรวจ"; color: #B45309; font-weight: 600; }
-#inspectionItemTable .unit-name { font-weight: 700; }
-#inspectionItemTable .unit-last { display: block; font-weight: 400; color: var(--p-muted); }
-#inspectionItemTable .unit-row .seg { gap: 6px; margin: 0; }
-#inspectionItemTable .unit-row .seg-btn { min-height: 40px; border-radius: 999px; box-shadow: none; font-weight: 700; background: #fff; color: var(--p-ink); border: 1.5px solid var(--p-gray); }
-#inspectionItemTable .unit-row .seg-btn.danger:not(.on) { color: var(--p-red); border-color: #FECACA; }
-#inspectionItemTable .unit-row .seg-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
-#inspectionItemTable .unit-row .seg-btn.danger.on { background: var(--p-red); border-color: var(--p-red); }
-#inspectionItemTable .bat-btn { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--p-gray); background: #fff; box-shadow: none; }
-#inspectionItemTable .bat-btn.low:not(.on) { color: var(--p-red); border-color: #FECACA; }
-#inspectionItemTable .bat-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
+#inspectionItemTable .unit-list ,
+#tripChkItemTable .unit-list { gap: 0; margin: 0; }
+#inspectionItemTable .unit-row ,
+#tripChkItemTable .unit-row { padding: 6px 0; background: transparent; border-radius: 0; border-bottom: 1px dashed var(--p-gray); }
+#inspectionItemTable .unit-row:last-child ,
+#tripChkItemTable .unit-row:last-child { border-bottom: 0; }
+#inspectionItemTable .unit-row.untouched ,
+#tripChkItemTable .unit-row.untouched { outline: 0; }
+#inspectionItemTable .unit-row.untouched > .unit-name:first-child::after ,
+#tripChkItemTable .unit-row.untouched > .unit-name:first-child::after { content: " · ยังไม่ตรวจ"; color: #B45309; font-weight: 600; }
+#inspectionItemTable .unit-name ,
+#tripChkItemTable .unit-name { font-weight: 700; }
+#inspectionItemTable .unit-last ,
+#tripChkItemTable .unit-last { display: block; font-weight: 400; color: var(--p-muted); }
+#inspectionItemTable .unit-row .seg ,
+#tripChkItemTable .unit-row .seg { gap: 6px; margin: 0; }
+#inspectionItemTable .unit-row .seg-btn ,
+#tripChkItemTable .unit-row .seg-btn { min-height: 40px; border-radius: 999px; box-shadow: none; font-weight: 700; background: #fff; color: var(--p-ink); border: 1.5px solid var(--p-gray); }
+#inspectionItemTable .unit-row .seg-btn.danger:not(.on) ,
+#tripChkItemTable .unit-row .seg-btn.danger:not(.on) { color: var(--p-red); border-color: #FECACA; }
+#inspectionItemTable .unit-row .seg-btn.on ,
+#tripChkItemTable .unit-row .seg-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
+#inspectionItemTable .unit-row .seg-btn.danger.on ,
+#tripChkItemTable .unit-row .seg-btn.danger.on { background: var(--p-red); border-color: var(--p-red); }
+#inspectionItemTable .bat-btn ,
+#tripChkItemTable .bat-btn { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--p-gray); background: #fff; box-shadow: none; }
+#inspectionItemTable .bat-btn.low:not(.on) ,
+#tripChkItemTable .bat-btn.low:not(.on) { color: var(--p-red); border-color: #FECACA; }
+#inspectionItemTable .bat-btn.on ,
+#tripChkItemTable .bat-btn.on { background: var(--p-blue); border-color: var(--p-blue); color: #fff; }
 
 /* ---- ปุ่มหน้าถัดไป (ไปหน้าสรุป) สีเขียวมิ้นต์ ---- */
-#inspectionStepCheck .chk-next { border-radius: 999px; background: var(--p-mint); color: #064E3B; font-weight: 800; padding-left: 28px; padding-right: 28px; border: 0; }
-#inspectionStepCheck .chk-next:hover { background: #10B981; color: #fff; }
+#inspectionStepCheck .chk-next ,
+#tripChkStepCheck .chk-next { border-radius: 999px; background: var(--p-mint); color: #064E3B; font-weight: 800; padding-left: 28px; padding-right: 28px; border: 0; }
+#inspectionStepCheck .chk-next:hover ,
+#tripChkStepCheck .chk-next:hover { background: #10B981; color: #fff; }
 
 /* ---- แท็บเล็ต: คอลัมน์แคบลง ---- */
 @media (max-width: 1023px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1.2fr 0.7fr 1.8fr 0.9fr; }
-  #inspectionItemTable .check-grid { grid-template-columns: 1fr; }
-  #inspectionItemTable .confirm-btn { width: 100%; }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: 1.2fr 0.7fr 1.8fr 0.9fr; }
+  #inspectionItemTable .check-grid ,
+#tripChkItemTable .check-grid { grid-template-columns: 1fr; }
+  #inspectionItemTable .confirm-btn ,
+#tripChkItemTable .confirm-btn { width: 100%; }
 }
 
 /* ---- มือถือ: แต่ละแถวเรียงหลายบรรทัด (ไม่มีหัวตาราง) ---- */
 @media (max-width: 760px) {
   .chk-thead { display: none; }
-  #inspectionStepCheck .chk-head { justify-content: flex-start; }
-  #inspectionItemTable .check-card { grid-template-columns: 1fr auto; padding: 12px 6px; }
-  #inspectionItemTable .check-card:has([data-exp="1"]) { padding: 12px 10px; }
+  #inspectionStepCheck .chk-head ,
+#tripChkStepCheck .chk-head { justify-content: flex-start; }
+  #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: 1fr auto; padding: 12px 6px; }
+  #inspectionItemTable .check-card:has([data-exp="1"]) ,
+#tripChkItemTable .check-card:has([data-exp="1"]) { padding: 12px 10px; }
   .chk-c1 { grid-column: 1; }
   .chk-c2 { grid-column: 2; text-align: right; }
   .chk-c2-label { display: block; font-size: 0.75rem; color: var(--p-muted); }
   .chk-c3, .chk-c4 { grid-column: 1 / -1; }
-  #inspectionItemTable .check-grid { grid-template-columns: 1fr auto; }
-  #inspectionItemTable .confirm-btn { width: auto; }
+  #inspectionItemTable .check-grid ,
+#tripChkItemTable .check-grid { grid-template-columns: 1fr auto; }
+  #inspectionItemTable .confirm-btn ,
+#tripChkItemTable .confirm-btn { width: auto; }
   .chk-c4 input { min-height: 44px; }
   .chk-allok, .chk-clear { padding: 8px 16px; }
 }
@@ -392,14 +437,19 @@
 .piece-row .lot-date { flex: 1 1 auto; min-width: 0; }
 .piece-row .lot-pill { flex: 0 0 auto; }
 .piece-btns { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-#inspectionItemTable .piece-btn {
+#inspectionItemTable .piece-btn ,
+#tripChkItemTable .piece-btn {
   width: auto; min-height: 44px; margin: 0; padding: 4px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
   white-space: nowrap; box-shadow: none; background: #fff;
 }
-#inspectionItemTable .piece-check { border: 2px solid #1E5AA8; color: #1E5AA8; }
-#inspectionItemTable .piece-check.on { background: #1E5AA8; color: #fff; }
-#inspectionItemTable .piece-use { border: 2px solid #475569; color: #334155; }
-#inspectionItemTable .piece-use.on { background: #334155; color: #fff; }
+#inspectionItemTable .piece-check ,
+#tripChkItemTable .piece-check { border: 2px solid #1E5AA8; color: #1E5AA8; }
+#inspectionItemTable .piece-check.on ,
+#tripChkItemTable .piece-check.on { background: #1E5AA8; color: #fff; }
+#inspectionItemTable .piece-use ,
+#tripChkItemTable .piece-use { border: 2px solid #475569; color: #334155; }
+#inspectionItemTable .piece-use.on ,
+#tripChkItemTable .piece-use.on { background: #334155; color: #fff; }
 .piece-qty { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; }
 .piece-qty input { width: 76px; min-height: 40px; margin: 0; padding: 4px 6px; border-radius: 10px; }
 
@@ -411,18 +461,21 @@
 .chk-c4 textarea:focus { outline: 2px solid #0EA5E9; outline-offset: 1px; background: #fff; }
 
 /* คอลัมน์ 3 กว้างขึ้นเล็กน้อยเพื่อให้ปุ่มรายชิ้นไม่ล้น */
-.chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1.15fr 0.8fr 2.2fr 1fr; }
+.chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: 1.15fr 0.8fr 2.2fr 1fr; }
 
 /* แท็บเล็ต: ปุ่มย่อ/ตัดบรรทัดได้ ชื่อบนรถเรียงต่อกันแบบไม่ต้องตรงแถว */
 @media (max-width: 1023px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1fr 0.8fr 2fr 1fr; }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: 1fr 0.8fr 2fr 1fr; }
   .piece-row { flex-wrap: wrap; padding: 4px 0; }
   .piece-btns { flex-wrap: wrap; }
   .piece-names { display: flex; flex-wrap: wrap; gap: 4px; }
   .piece-line { min-height: 0; margin: 0; padding: 2px 8px; border-radius: 999px; background: #EFF6FF; font-size: 0.85rem; }
 }
 @media (max-width: 760px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: 1fr auto; }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: 1fr auto; }
   .chk-c2.has-pieces { text-align: left; }
   .chk-c4 textarea { min-height: 52px; }
 }
@@ -450,7 +503,8 @@
 
 /* แท็บเล็ต/จอแคบ: หมายเหตุลงมาอยู่แถวใต้ "ใช้ / หายไป" และยุบเป็นปุ่ม กดเพื่อกาง */
 @media (max-width: 1023px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 2.4fr); }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 2.4fr); }
   .chk-thead span:nth-child(4) { display: none; }
   .chk-c4-wrap { grid-column: 3 / -1; }
   .note-toggle {
@@ -462,7 +516,8 @@
   .chk-c4-wrap.is-open .note-toggle { background: #EAF2FB; }
 }
 @media (max-width: 760px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: minmax(0, 1fr) auto; }
   .chk-c4-wrap { grid-column: 1 / -1; }
 }
 .chk-c4:empty { display: none; }
@@ -471,11 +526,14 @@
 .chk-c1, .chk-c2, .chk-c3, .chk-c4-wrap { overflow-wrap: break-word; word-break: normal; }
 .exp-flag { white-space: normal; }
 @media (max-width: 1023px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(8rem, 1fr) minmax(7rem, .8fr) minmax(0, 2.4fr); }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: minmax(8rem, 1fr) minmax(7rem, .8fr) minmax(0, 2.4fr); }
 }
 @media (max-width: 760px) {
-  .chk-thead, #inspectionItemTable .check-card { grid-template-columns: minmax(0, 1fr); }
-  #inspectionItemTable .check-card > * { grid-column: 1 / -1; }
+  .chk-thead, #inspectionItemTable .check-card ,
+#tripChkItemTable .check-card { grid-template-columns: minmax(0, 1fr); }
+  #inspectionItemTable .check-card > * ,
+#tripChkItemTable .check-card > * { grid-column: 1 / -1; }
   .chk-c2, .chk-c2.has-pieces { text-align: left; }
   .piece-names { display: flex; flex-wrap: wrap; gap: 4px; }
 }
@@ -484,42 +542,65 @@
    ปรับสี: คอลัมน์ "ใช้ / หายไป" พื้นฟ้าอ่อน, ปุ่มสถานะโทน pastel, ปุ่มไปหน้าสรุปลอยข้างน้องแมว
    (เฉพาะหน้าตา — ไม่แตะ logic / data-action / การบันทึก)
    ============================================================ */
-#inspectionStepCheck {
+#inspectionStepCheck ,
+#tripChkStepCheck {
   --p-col3-bg: #EAF4FF;      /* ฟ้าอ่อน คอลัมน์ ใช้ / หายไป */
   --p-col3-head: #BFDBFE;    /* หัวคอลัมน์ ฟ้าอ่อนเข้มขึ้นเล็กน้อย */
   --p-col3-ink: #1E3A5F;
 }
 .chk-thead span:nth-child(3) { background: var(--p-col3-head); color: var(--p-col3-ink); box-shadow: none; }
-#inspectionItemTable .chk-c3 { background: var(--p-col3-bg); border-radius: 14px; padding: 10px 12px; }
-#inspectionItemTable .unit-row { border-bottom-color: #BFDBFE; }
+#inspectionItemTable .chk-c3 ,
+#tripChkItemTable .chk-c3 { background: var(--p-col3-bg); border-radius: 14px; padding: 10px 12px; }
+#inspectionItemTable .unit-row ,
+#tripChkItemTable .unit-row { border-bottom-color: #BFDBFE; }
 
 /* ปุ่มสถานะ: ไม่ได้เลือก = pastel อ่อน, เลือกแล้ว = เข้มขึ้น + ขอบหนา */
-#inspectionItemTable .unit-row .seg-btn { transition: background .15s, border-color .15s, box-shadow .15s; }
-#inspectionItemTable .unit-row .seg-btn[data-value="ready"] { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
-#inspectionItemTable .unit-row .seg-btn[data-value="ready"]:hover { background: #BBF7D0; }
-#inspectionItemTable .unit-row .seg-btn[data-value="ready"]:active { background: #86EFAC; }
-#inspectionItemTable .unit-row .seg-btn[data-value="ready"].on { background: #86EFAC; border-color: #16A34A; color: #14532D; box-shadow: inset 0 0 0 1.5px #16A34A; }
+#inspectionItemTable .unit-row .seg-btn ,
+#tripChkItemTable .unit-row .seg-btn { transition: background .15s, border-color .15s, box-shadow .15s; }
+#inspectionItemTable .unit-row .seg-btn[data-value="ready"] ,
+#tripChkItemTable .unit-row .seg-btn[data-value="ready"] { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+#inspectionItemTable .unit-row .seg-btn[data-value="ready"]:hover ,
+#tripChkItemTable .unit-row .seg-btn[data-value="ready"]:hover { background: #BBF7D0; }
+#inspectionItemTable .unit-row .seg-btn[data-value="ready"]:active ,
+#tripChkItemTable .unit-row .seg-btn[data-value="ready"]:active { background: #86EFAC; }
+#inspectionItemTable .unit-row .seg-btn[data-value="ready"].on ,
+#tripChkItemTable .unit-row .seg-btn[data-value="ready"].on { background: #86EFAC; border-color: #16A34A; color: #14532D; box-shadow: inset 0 0 0 1.5px #16A34A; }
 
 #inspectionItemTable .unit-row .seg-btn[data-value="not_ready"],
-#inspectionItemTable .unit-row .seg-btn[data-value="no_power"] { background: #FEE2E2; border-color: #FCA5A5; color: #B91C1C; }
+#tripChkItemTable .unit-row .seg-btn[data-value="not_ready"],
+#inspectionItemTable .unit-row .seg-btn[data-value="no_power"] ,
+#tripChkItemTable .unit-row .seg-btn[data-value="no_power"] { background: #FEE2E2; border-color: #FCA5A5; color: #B91C1C; }
 #inspectionItemTable .unit-row .seg-btn[data-value="not_ready"]:hover,
-#inspectionItemTable .unit-row .seg-btn[data-value="no_power"]:hover { background: #FECACA; }
+#tripChkItemTable .unit-row .seg-btn[data-value="not_ready"]:hover,
+#inspectionItemTable .unit-row .seg-btn[data-value="no_power"]:hover ,
+#tripChkItemTable .unit-row .seg-btn[data-value="no_power"]:hover { background: #FECACA; }
 #inspectionItemTable .unit-row .seg-btn[data-value="not_ready"]:active,
-#inspectionItemTable .unit-row .seg-btn[data-value="no_power"]:active { background: #FCA5A5; }
+#tripChkItemTable .unit-row .seg-btn[data-value="not_ready"]:active,
+#inspectionItemTable .unit-row .seg-btn[data-value="no_power"]:active ,
+#tripChkItemTable .unit-row .seg-btn[data-value="no_power"]:active { background: #FCA5A5; }
 #inspectionItemTable .unit-row .seg-btn[data-value="not_ready"].on,
-#inspectionItemTable .unit-row .seg-btn[data-value="no_power"].on { background: #FCA5A5; border-color: #DC2626; color: #7F1D1D; box-shadow: inset 0 0 0 1.5px #DC2626; }
+#tripChkItemTable .unit-row .seg-btn[data-value="not_ready"].on,
+#inspectionItemTable .unit-row .seg-btn[data-value="no_power"].on ,
+#tripChkItemTable .unit-row .seg-btn[data-value="no_power"].on { background: #FCA5A5; border-color: #DC2626; color: #7F1D1D; box-shadow: inset 0 0 0 1.5px #DC2626; }
 
 /* ปุ่มไปหน้าสรุป: ลอยข้างน้องแมว (แมว fixed ขวาล่าง กว้าง 60px) — ไม่บังแมว */
-#inspectionStepCheck .chk-next {
+#inspectionStepCheck .chk-next ,
+#tripChkStepCheck .chk-next {
   position: fixed; right: 92px; bottom: 30px; z-index: 299;
   flex: none; width: auto; min-height: 48px; margin: 0; padding: 8px 22px; font-size: 1rem;
   box-shadow: 0 6px 16px rgba(11, 31, 58, .22);
 }
-#inspectionStepCheck .save-bar.wiz-bar { padding-right: 8px; }
+#inspectionStepCheck .save-bar.wiz-bar ,
+#tripChkStepCheck .save-bar.wiz-bar { padding-right: 8px; }
 @media (max-width: 760px) {
   /* มือถือ: แมวอยู่ right 12 / bottom 92 / กว้าง 54 */
-  #inspectionStepCheck .chk-next { right: 76px; bottom: 95px; padding: 8px 16px; font-size: .95rem; }
+  #inspectionStepCheck .chk-next ,
+#tripChkStepCheck .chk-next { right: 76px; bottom: 95px; padding: 8px 16px; font-size: .95rem; }
 }
 @media (max-width: 380px) {
-  #inspectionStepCheck .chk-next { padding: 8px 12px; font-size: .88rem; }
+  #inspectionStepCheck .chk-next ,
+#tripChkStepCheck .chk-next { padding: 8px 12px; font-size: .88rem; }
 }
+
+/* ป้ายเตือน: ยอดถูกตัดจากภารกิจรถ Refer แล้ว (กันกรอก ใช้ไป/หายไป ซ้ำ) */
+.trip-used-flag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #dbeafe; color: #1e3a8a; font-weight: 700; font-size: .85rem; }

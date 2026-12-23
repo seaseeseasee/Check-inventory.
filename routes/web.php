@@ -10,6 +10,7 @@ use App\Controllers\VehicleController;
 use App\Controllers\InspectionController;
 use App\Controllers\RestockController;
 use App\Controllers\HistoryController;
+use App\Controllers\TripController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Helpers\Response;
@@ -109,6 +110,17 @@ $route = match (true) {
     $path === '/api/staff/history/restock' && $method === 'GET' => ['StaffController', 'getRestockHistory'],
 
     // คลังสต็อกกลาง (/api/stock*) ถูกยกเลิกแล้ว — ยอดอุปกรณ์อยู่ที่รถแต่ละคัน (VehicleStockService)
+
+    // ใช้งานรถ Refer (Trip) — สิทธิ์รายภารกิจตรวจใน TripService (เจ้าของหรือ admin)
+    $path === '/api/trips/vehicles' && $method === 'GET' => ['TripController', 'vehicles'],
+    $path === '/api/trips' && $method === 'GET' => ['TripController', 'index'],
+    $path === '/api/trips' && $method === 'POST' => ['TripController', 'store'],
+    preg_match('/^\/api\/trips\/([^\/]+)\/return$/', $path, $matches) && $method === 'POST' => ['TripController', 'returned', $matches[1]],
+    preg_match('/^\/api\/trips\/([^\/]+)\/equipment$/', $path, $matches) && $method === 'PUT' => ['TripController', 'equipment', $matches[1]],
+    preg_match('/^\/api\/trips\/([^\/]+)\/close$/', $path, $matches) && $method === 'POST' => ['TripController', 'close', $matches[1]],
+    preg_match('/^\/api\/trips\/([^\/]+)\/cancel$/', $path, $matches) && $method === 'POST' => ['TripController', 'cancel', $matches[1]],
+    preg_match('/^\/api\/trips\/([^\/]+)\/report$/', $path, $matches) && $method === 'GET' => ['TripController', 'report', $matches[1]],
+    preg_match('/^\/api\/trips\/([^\/]+)$/', $path, $matches) && $method === 'GET' => ['TripController', 'show', $matches[1]],
 
     // Wards/departments (ทะเบียนวอร์ด/หน่วยงานของตารางพยาบาล)
     // อ่าน: ทุก role ที่ login แล้ว — เขียน: ตรวจ role admin ที่ DepartmentController อีกชั้น

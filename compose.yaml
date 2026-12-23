@@ -127,6 +127,8 @@ services:
       - ./database/migrations/017-logging.sql:/docker-entrypoint-initdb.d/10-migration-017.sql:ro
       - ./database/migrations/018-log-grants.sql:/docker-entrypoint-initdb.d/11-migration-018.sql:ro
       - ./database/migrations/019-log-chain-head.sql:/docker-entrypoint-initdb.d/12-migration-019.sql:ro
+      - ./database/migrations/020-refer-trips.sql:/docker-entrypoint-initdb.d/13-migration-020.sql:ro
+      - ./database/migrations/021-trip-shift-patient-name.sql:/docker-entrypoint-initdb.d/14-migration-021.sql:ro
     # ปิด LOAD DATA LOCAL INFILE (แอปไม่ได้ใช้)
     command: ["--local-infile=0"]
     healthcheck:

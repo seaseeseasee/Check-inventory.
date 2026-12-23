@@ -7,7 +7,7 @@
 function switchTab(id) {
   // หน้าจัดการผู้ใช้เดิมถูกรวมเข้ากับหน้าพยาบาล — ลิงก์/โค้ดเก่าที่เรียก 'users' ไปหน้าเดียวกัน
   if (id === 'users') id = 'nurses';
-  const tabs = ['Dashboard', 'Check', 'Restock', 'Reports', 'Stock', 'Nurses', 'Logs'];
+  const tabs = ['Dashboard', 'Trips', 'Check', 'Restock', 'Reports', 'Stock', 'Nurses', 'Logs'];
   tabs.forEach(name => {
     const content = document.getElementById('tabContent' + name);
     const btn = document.getElementById('btnTab' + name);
@@ -19,6 +19,9 @@ function switchTab(id) {
   switch (id) {
     case 'dashboard':
       if (typeof initDashboard === 'function') initDashboard();
+      break;
+    case 'trips':
+      if (typeof initTrips === 'function') initTrips();
       break;
     case 'check':
       if (typeof initInspection === 'function') initInspection();
