@@ -8,6 +8,7 @@ class ItemPhoto extends Model
 {
     protected string $table = 'refer_item_photos';
     protected string $primaryKey = 'item_id';
+    protected array $fillable = ['item_id', 'mime', 'image', 'thumb', 'updated_at', 'updated_by'];
 
     /**
      * อุปกรณ์ของรถคันนี้ที่มีรูป: [item_id => เวอร์ชัน] (ไม่ดึงตัวรูป)
