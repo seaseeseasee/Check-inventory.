@@ -1335,6 +1335,11 @@ class InspectionPage {
 
   // ปุ่ม "ไปหน้าสรุป": ต้องตรวจครบทุกรายการก่อน — ถ้ายังไม่ครบ พาไปที่รายการแรกที่ค้าง (ล้างตัวกรองถ้าการ์ดถูกซ่อน)
   next() {
+    if (this.ensureAllChecked()) this.showSummary();
+  }
+
+  /** ตรวจครบทุกรายการหรือยัง — ถ้ายัง แจ้งเตือนและพาไปรายการแรกที่ค้าง แล้วคืน false */
+  ensureAllChecked() {
     const open = this.order
       .map(index => ({ index, ev: this.evaluate(this.items[index]) }))
       .filter(({ ev }) => this.isOpen(ev.result));
@@ -1342,9 +1347,9 @@ class InspectionPage {
       const first = open[0];
       window.toast.warning(`ยังตรวจไม่ครบ ${open.length} รายการ — ${this.items[first.index].name}: ${first.ev.text}`);
       this.focusCard(first.index);
-      return;
+      return false;
     }
-    this.showSummary();
+    return true;
   }
 
   focusCard(index) {

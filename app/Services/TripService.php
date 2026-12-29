@@ -35,7 +35,7 @@ class TripService
     private const STATUS_LABEL = [
         Trip::IN_PROGRESS => 'กำลังใช้งาน',
         Trip::RETURNED => 'รอตรวจสอบอุปกรณ์หลังกลับ',
-        Trip::COMPLETED => 'เสร็จสิ้นภารกิจ',
+        Trip::COMPLETED => 'เสร็จสิ้นการออกรีเฟอร์',
         Trip::CANCELLED => 'ยกเลิก',
     ];
 
@@ -212,7 +212,7 @@ class TripService
             $dup = $db->prepare("SELECT t.id FROM refer_trip_patients p JOIN refer_trips t ON t.id = p.trip_id WHERE p.an = ? AND t.status IN ('IN_PROGRESS','RETURNED') LIMIT 1");
             $dup->execute([$patient['an']]);
             if ($dup->fetchColumn()) {
-                throw new ApiException('AN นี้มีภารกิจที่ยังไม่ปิดอยู่แล้ว — เปิดภารกิจเดิมจากรายการ', 409, ['code' => 'AN_OPEN']);
+                throw new ApiException('AN นี้มีการออกรีเฟอร์ที่ยังไม่ปิดอยู่แล้ว — เปิดการออกรีเฟอร์เดิมจากรายการ', 409, ['code' => 'AN_OPEN']);
             }
 
             try {
@@ -260,7 +260,7 @@ class TripService
             $trip = $this->lockTrip($id);
             $this->assertAccess($trip, $user);
             if (!in_array($trip['status'], Trip::OPEN, true)) {
-                throw new ApiException('ภารกิจนี้ปิดหรือยกเลิกไปแล้ว', 409, ['code' => 'TRIP_CLOSED']);
+                throw new ApiException('การออกรีเฟอร์ครั้งนี้ปิดหรือยกเลิกไปแล้ว', 409, ['code' => 'TRIP_CLOSED']);
             }
             $after = self::parseOdo($input['odo_after'] ?? null, 'เลขไมล์เมื่อรถกลับ');
             if ($after < (int)$trip['odo_before']) {
@@ -306,7 +306,7 @@ class TripService
             if ($trip['status'] !== Trip::RETURNED) {
                 throw new ApiException($trip['status'] === Trip::IN_PROGRESS
                     ? 'ต้องบันทึกรถกลับก่อน จึงตรวจอุปกรณ์ได้'
-                    : 'ภารกิจนี้ปิดหรือยกเลิกไปแล้ว แก้ไขรายการอุปกรณ์ไม่ได้', 409, ['code' => 'TRIP_STATE']);
+                    : 'การออกรีเฟอร์ครั้งนี้ปิดหรือยกเลิกไปแล้ว แก้ไขรายการอุปกรณ์ไม่ได้', 409, ['code' => 'TRIP_STATE']);
             }
             $patient = $this->resolvePatient($id, (string)($input['patient_id'] ?? ''));
             $lines = $this->cleanLines((array)($input['results'] ?? []), (string)$trip['car_id']);
@@ -355,7 +355,7 @@ class TripService
             }
             if ($trip['status'] !== Trip::RETURNED) {
                 throw new ApiException($trip['status'] === Trip::IN_PROGRESS
-                    ? 'ต้องบันทึกรถกลับก่อนปิดภารกิจ' : 'ภารกิจนี้ถูกยกเลิกแล้ว', 409, ['code' => 'TRIP_STATE']);
+                    ? 'ต้องบันทึกรถกลับก่อนปิดการออกรีเฟอร์' : 'การออกรีเฟอร์ครั้งนี้ถูกยกเลิกแล้ว', 409, ['code' => 'TRIP_STATE']);
             }
 
             $carId = (string)$trip['car_id'];
@@ -471,7 +471,7 @@ class TripService
             if ($touched) {
                 $issues = array_values(array_filter($this->stock->reconcile($carId), fn($i) => isset($touched[(string)$i['id']])));
                 if ($issues) {
-                    LogService::system('system.reconcile_failed', 'ยอดคงเหลือไม่สอดคล้องหลังปิดภารกิจ — ยกเลิกการบันทึก', 'ERROR', [
+                    LogService::system('system.reconcile_failed', 'ยอดคงเหลือไม่สอดคล้องหลังปิดการออกรีเฟอร์ — ยกเลิกการบันทึก', 'ERROR', [
                         'module' => 'trip', 'record_type' => 'refer_trip', 'record_id' => $id,
                         'context' => ['issues' => array_slice($issues, 0, 20)],
                     ]);
@@ -490,7 +490,7 @@ class TripService
 
         LogService::audit('trip.close', 'trip', 'refer_trip', $id, ['status' => Trip::RETURNED], [
             'status' => Trip::COMPLETED, 'used' => array_slice($usedSummary, 0, 50),
-        ], ['description' => 'ปิดภารกิจและตัดสต็อก ' . count($usedSummary) . ' รายการ']);
+        ], ['description' => 'ปิดการออกรีเฟอร์และตัดสต็อก ' . count($usedSummary) . ' รายการ']);
         return $this->get($id, $user) + ['already_closed' => false];
     }
 
@@ -507,7 +507,7 @@ class TripService
             $trip = $this->lockTrip($id);
             $this->assertAccess($trip, $user);
             if (!in_array($trip['status'], Trip::OPEN, true)) {
-                throw new ApiException('ยกเลิกได้เฉพาะภารกิจที่ยังไม่ปิด', 409, ['code' => 'TRIP_STATE']);
+                throw new ApiException('ยกเลิกได้เฉพาะการออกรีเฟอร์ที่ยังไม่ปิด', 409, ['code' => 'TRIP_STATE']);
             }
             $now = VehicleStockService::now();
             $this->trips->update($id, [
@@ -522,7 +522,7 @@ class TripService
             throw $e;
         }
         LogService::audit('trip.cancel', 'trip', 'refer_trip', $id, ['status' => $trip['status']], ['status' => Trip::CANCELLED, 'reason' => $reason],
-            ['description' => 'ยกเลิกภารกิจ']);
+            ['description' => 'ยกเลิกการออกรีเฟอร์']);
         return $this->get($id, $user);
     }
 
@@ -532,7 +532,7 @@ class TripService
         $trip = $this->requireTrip($id);
         $this->assertAccess($trip, $user);
         if ($trip['status'] !== Trip::COMPLETED) {
-            throw new ApiException('รายงานมีเมื่อปิดภารกิจแล้วเท่านั้น', 409, ['code' => 'TRIP_STATE']);
+            throw new ApiException('รายงานมีเมื่อปิดการออกรีเฟอร์แล้วเท่านั้น', 409, ['code' => 'TRIP_STATE']);
         }
         $car = $this->vehicles->find((string)$trip['car_id']) ?? [];
         $patients = $this->patients->byTrip($id);
@@ -584,7 +584,7 @@ class TripService
     {
         $trip = $id !== '' ? $this->trips->find($id) : null;
         if (!$trip) {
-            throw new ApiException('ไม่พบภารกิจ', 404);
+            throw new ApiException('ไม่พบการออกรีเฟอร์', 404);
         }
         return $trip;
     }
@@ -593,7 +593,7 @@ class TripService
     {
         $trip = $id !== '' ? $this->trips->lockById($id) : null;
         if (!$trip) {
-            throw new ApiException('ไม่พบภารกิจ', 404);
+            throw new ApiException('ไม่พบการออกรีเฟอร์', 404);
         }
         return $trip;
     }
@@ -606,7 +606,7 @@ class TripService
         }
         $uid = (string)($user['id'] ?? '');
         if ($uid === '' || (string)($trip['created_by_user_id'] ?? '') !== $uid) {
-            throw new ApiException('ไม่มีสิทธิ์เข้าถึงภารกิจนี้ — เฉพาะผู้บันทึกภารกิจหรือผู้ดูแลระบบ', 403);
+            throw new ApiException('ไม่มีสิทธิ์เข้าถึงการออกรีเฟอร์ครั้งนี้ — เฉพาะผู้บันทึกการออกรีเฟอร์หรือผู้ดูแลระบบ', 403);
         }
     }
 
@@ -673,7 +673,7 @@ class TripService
                 return $p;
             }
         }
-        throw new ApiException('ผู้ป่วยไม่อยู่ในภารกิจนี้', 422);
+        throw new ApiException('ผู้ป่วยไม่อยู่ในการออกรีเฟอร์ครั้งนี้', 422);
     }
 
     /**

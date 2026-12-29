@@ -345,7 +345,7 @@ schtasks /Create /TN "emer-log-archive" /SC MONTHLY /D 1 /ST 02:00 /TR "powershe
 Proprietary - สำหรับใช้งานภายในองค์กรเท่านั้น
 ## ใช้งานรถ Refer (Trip) — migration 020
 
-- แท็บ "ใช้งานรถ Refer": นำรถออก (HN/AN ตัวเลข 9 หลัก + Ward + เลขไมล์) → รถกลับ → ตรวจอุปกรณ์ที่ใช้รายผู้ป่วย → สรุป → ปิดภารกิจ (ตัดสต็อกอัตโนมัติ) → รายงานเต็มจอสำหรับสแกน
+- แท็บ "ใช้งานรถ Refer": นำรถออก (HN/AN ตัวเลข 9 หลัก + Ward + เลขไมล์) → รถกลับ → ตรวจอุปกรณ์ที่ใช้รายผู้ป่วย → สรุป → ปิดการออกรีเฟอร์ (ตัดสต็อกอัตโนมัติ) → รายงานเต็มจอสำหรับสแกน
 - ตาราง `refer_trips`, `refer_trip_patients`, `refer_trip_equipment` + คอลัมน์ `trip_id` ใน `refer_stock_movements` (ใช้ ledger เดิม ไม่มีตารางสต็อกใหม่)
 - รัน migration ด้วย root (ดูหัวไฟล์ `database/migrations/020-refer-trips.sql`) — ย้อนกลับ: `020-rollback.sql`
 - migration `021-trip-shift-patient-name.sql` (เวร, ชื่อผู้ป่วยแบบ NULL ได้, ร่างผลตรวจอุปกรณ์ต่อ AN) — ย้อนกลับ: `021-rollback.sql`

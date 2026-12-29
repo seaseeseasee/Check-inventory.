@@ -56,7 +56,7 @@ class TripCheckPage extends InspectionPage {
   constructor(host, onClosed) {
     super();
     this.host = host;
-    this.onClosed = onClosed;     // (trip) => void : ปิดภารกิจสำเร็จ
+    this.onClosed = onClosed;     // (trip) => void : ปิดการออกรีเฟอร์สำเร็จ
   }
 
   init() { /* ไม่ใช้ขั้นตอนเลือกรถ/ผู้ตรวจของหน้าเช็กปกติ */ }
@@ -108,17 +108,17 @@ class TripCheckPage extends InspectionPage {
       <p class="autosave-note" id="tripChkAutosaveNote" role="status" aria-live="polite"></p>
       <div class="save-bar wiz-bar">
         <p id="tripChkSaveHint" class="save-hint"></p>
-        <button type="button" id="tripChkNextBtn" class="chk-next" data-call="tripChkNext">ไปหน้าสรุป <span aria-hidden="true">➜</span></button>
+        <button type="button" id="tripChkNextBtn" class="chk-next" data-call="tripChkNext">💾 บันทึก และไปหน้าสรุป</button>
       </div>
     </section>
     <section class="wiz-step hidden" id="tripChkStepSummary">
       <h2>ตรวจสอบอีกครั้งก่อนยืนยัน</h2>
       <div class="top-info" id="tripChkSummaryInfo"></div>
       <div id="tripChkSummary"></div>
-      <p class="trip-warn">เมื่อยืนยัน ระบบจะตัดสต็อกตามรายการที่ใช้ไป และปิดภารกิจ (แก้ไขภายหลังไม่ได้)</p>
+      <p class="trip-warn">เมื่อยืนยัน ระบบจะตัดสต็อกตามรายการที่ใช้ไป และปิดการออกรีเฟอร์ (แก้ไขภายหลังไม่ได้)</p>
       <div class="save-bar wiz-bar is-static wiz-submit-bar">
         <button type="button" class="small-btn gray" data-call="tripChkBackToCheck">‹ กลับไปแก้ไข</button>
-        <button id="tripChkSubmitBtn" type="button" class="wiz-submit" data-call="tripChkSubmit">ยืนยันการใช้อุปกรณ์และปิดภารกิจ</button>
+        <button id="tripChkSubmitBtn" type="button" class="wiz-submit" data-call="tripChkSubmit">ยืนยันการใช้อุปกรณ์และปิดการออกรีเฟอร์</button>
       </div>
     </section>`;
   }
@@ -139,7 +139,7 @@ class TripCheckPage extends InspectionPage {
     ['inspectionLoginInfo', 'inspectionSummaryInfo'].forEach((id) => { const el = this.byId(id); if (el) el.innerHTML = info; });
     this.bindTripEvents();
     if (this.items.length) this.showCheck();
-    else { window.toast.info('รถคันนี้ไม่มีรายการอุปกรณ์ให้ตรวจ — ไปหน้าสรุปเพื่อปิดภารกิจได้เลย'); this.showSummary(); }
+    else { window.toast.info('รถคันนี้ไม่มีรายการอุปกรณ์ให้ตรวจ — ไปหน้าสรุปเพื่อปิดการออกรีเฟอร์ได้เลย'); this.showSummary(); }
   }
 
   bindTripEvents() {
@@ -171,12 +171,39 @@ class TripCheckPage extends InspectionPage {
 
   backToCheck() { this.showCheck(); }
 
+  /** บันทึกผลตรวจล่าสุดลง Trip (ไม่ตัดสต็อก) — ไม่สำเร็จจะ throw ให้ผู้เรียกจัดการ */
+  saveResults() {
+    return window.tripApi.saveEquipment(this.trip.id, { patient_id: this.trip.patients[0].id, results: this.payloadLines() });
+  }
+
+  /** ปุ่ม "บันทึก และไปหน้าสรุป": ตรวจครบ → บันทึกสำเร็จ → จึงไปหน้าสรุป (บันทึกไม่สำเร็จ = อยู่หน้าเดิม) */
+  async next() {
+    if (!this.session || this.saving || !this.ensureAllChecked()) return;
+    this.saving = true;   // กันกดซ้ำระหว่างบันทึก
+    clearTimeout(this.draftTimer);
+    this.draftTimer = null;
+    const btn = this.byId('inspectionNextBtn');
+    UI.setLoading(btn, true);
+    try {
+      await this.saveResults();
+      if (!this.host.isConnected) return;   // ผู้ใช้ออกจากหน้านี้ไปแล้วระหว่างบันทึก
+      window.toast.success('บันทึกผลการตรวจแล้ว');
+      this.showSummary();
+    } catch (error) {
+      window.toast.error('บันทึกไม่สำเร็จ ข้อมูลที่กรอกไว้ยังอยู่ครบ ลองกดอีกครั้งได้ — ' + error.message, 9000);
+      this.scheduleDraft();   // ยกเลิกร่างอัตโนมัติไปแล้วก่อนบันทึก จึงตั้งใหม่
+    } finally {
+      this.saving = false;
+      UI.setLoading(btn, false);
+    }
+  }
+
   /** ร่างอัตโนมัติ: บันทึกผูก Trip ID/AN — ไม่ตัดสต็อก ไม่แตะรอบตรวจปกติ */
   async saveDraft() {
     if (!this.session || this.session.mode !== 'trip') return;
     const note = this.byId('inspectionAutosaveNote');
     try {
-      await window.tripApi.saveEquipment(this.trip.id, { patient_id: this.trip.patients[0].id, results: this.payloadLines() });
+      await this.saveResults();
       if (note) note.textContent = 'บันทึกร่างอัตโนมัติแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     } catch (error) {
       if (note) note.textContent = 'บันทึกร่างไม่สำเร็จ: ' + error.message;
@@ -198,7 +225,7 @@ class TripCheckPage extends InspectionPage {
       return;
     }
     const an = this.trip.patients[0].an;
-    const ok = await window.confirmDialog(`ยืนยันการใช้อุปกรณ์และปิดภารกิจ AN ${an}?\nระบบจะตัดสต็อกตามรายการที่ใช้ไปทันที`, { confirmText: 'ยืนยันและตัดสต็อก', tone: 'ok' });
+    const ok = await window.confirmDialog(`ยืนยันการใช้อุปกรณ์และปิดการออกรีเฟอร์ AN ${an}?\nระบบจะตัดสต็อกตามรายการที่ใช้ไปทันที`, { confirmText: 'ยืนยันและตัดสต็อก', tone: 'ok' });
     if (!ok) return;
     clearTimeout(this.draftTimer);
     this.draftTimer = null;
@@ -206,14 +233,14 @@ class TripCheckPage extends InspectionPage {
     const btn = this.byId('inspectionSubmitBtn');
     UI.setLoading(btn, true);
     try {
-      await window.tripApi.saveEquipment(this.trip.id, { patient_id: this.trip.patients[0].id, results: this.payloadLines() });
+      await this.saveResults();
       const res = await window.tripApi.close(this.trip.id);
-      window.toast.success(res.data.trip.already_closed ? 'ภารกิจนี้ปิดไปแล้ว (ไม่ตัดสต็อกซ้ำ)' : 'ปิดภารกิจและตัดสต็อกแล้ว');
+      window.toast.success(res.data.trip.already_closed ? 'การออกรีเฟอร์ครั้งนี้ปิดไปแล้ว (ไม่ตัดสต็อกซ้ำ)' : 'ปิดการออกรีเฟอร์และตัดสต็อกแล้ว');
       this.session = null;
       this.onClosed?.(res.data.trip);
     } catch (error) {
       const list = error.data && Array.isArray(error.data.errors) ? '\n• ' + error.data.errors.slice(0, 5).join('\n• ') : '';
-      window.toast.error('ปิดภารกิจไม่สำเร็จ ข้อมูลที่กรอกไว้ยังอยู่ครบ ลองกดอีกครั้งได้ — ' + error.message + list, 9000);
+      window.toast.error('ปิดการออกรีเฟอร์ไม่สำเร็จ ข้อมูลที่กรอกไว้ยังอยู่ครบ ลองกดอีกครั้งได้ — ' + error.message + list, 9000);
     } finally {
       this.submitting = false;
       UI.setLoading(btn, false);
@@ -235,8 +262,8 @@ class TripsPage {
     this.trips = [];
     this.filters = { status: 'open', an: '', hn: '', car_id: '', ward_id: '', from: '', to: '' };
     this.form = null;            // ฟอร์มนำรถออก (มี client_token ค้างไว้จนกว่าจะสำเร็จ)
-    this.trip = null;            // รายละเอียดภารกิจที่เปิดอยู่
-    this.chk = null;             // TripCheckPage ของภารกิจที่เปิดอยู่ (เฉพาะ RETURNED)
+    this.trip = null;            // รายละเอียดการออกรีเฟอร์ที่เปิดอยู่
+    this.chk = null;             // TripCheckPage ของการออกรีเฟอร์ที่เปิดอยู่ (เฉพาะ RETURNED)
     this.busy = false;
     this.reportFont = 1;
     if (!this.root) return;
@@ -291,6 +318,7 @@ class TripsPage {
     this.chk = null;
     this.render();
     window.scrollTo({ top: 0 });
+    if (trip.status === 'IN_PROGRESS' && trip.can_edit) this.showReminder();
   }
 
   setBusy(b) {
@@ -306,11 +334,11 @@ class TripsPage {
     this.root.innerHTML = `
       <div class="card trip-card">
         <h2>ใช้งานรถ Refer</h2>
-        <p class="trip-note">เลือกรถเพื่อบันทึกการนำรถออกไปรับ-ส่งผู้ป่วย รถ 1 คันมีหลายภารกิจพร้อมกันได้ (แยกตามผู้ป่วย/AN)</p>
+        <p class="trip-note">เลือกรถเพื่อบันทึกการนำรถออกไปรับ-ส่งผู้ป่วย รถ 1 คันออกรีเฟอร์ได้หลายครั้งพร้อมกัน (แยกตามผู้ป่วย/AN)</p>
         <div class="trip-cars">${this.vehicles.map((c) => this.carCard(c)).join('') || '<p class="trip-note">ไม่พบรถ Refer ในระบบ</p>'}</div>
       </div>
       <div class="card trip-card">
-        <h2>รายการภารกิจ</h2>
+        <h2>รายการการออกรีเฟอร์</h2>
         ${this.filterBar()}
         <p class="trip-count" id="tripCount" role="status"></p>
         <div id="tripList" class="trip-list"></div>
@@ -320,7 +348,7 @@ class TripsPage {
 
   carCard(c) {
     const stateClass = { available: 'is-ok', in_use: 'is-progress', awaiting_check: 'is-await', unavailable: 'is-cancel' }[c.state] || '';
-    const extra = [c.in_progress ? `กำลังใช้งาน ${c.in_progress} ภารกิจ` : '', c.awaiting_check ? `รอตรวจอุปกรณ์ ${c.awaiting_check} ภารกิจ` : ''].filter(Boolean).join(' · ');
+    const extra = [c.in_progress ? `กำลังออกรีเฟอร์ ${c.in_progress} ครั้ง` : '', c.awaiting_check ? `รอตรวจอุปกรณ์ ${c.awaiting_check} ครั้ง` : ''].filter(Boolean).join(' · ');
     return `<div class="trip-car">
       <div class="trip-car-head"><strong>${UI.escape(c.plate || c.name)}</strong><span class="trip-badge ${stateClass}">${UI.escape(c.state_label)}</span></div>
       <div class="trip-car-sub">${UI.escape(c.name)}${c.brand_model ? ' · ' + UI.escape(c.brand_model) : ''}</div>
@@ -348,7 +376,7 @@ class TripsPage {
   renderList() {
     const box = document.getElementById('tripList');
     if (!box) return;
-    document.getElementById('tripCount').textContent = `พบ ${this.trips.length} ภารกิจ${this.isAdmin() ? '' : ' (เฉพาะของคุณ)'}`;
+    document.getElementById('tripCount').textContent = `พบการออกรีเฟอร์ ${this.trips.length} ครั้ง${this.isAdmin() ? '' : ' (เฉพาะของคุณ)'}`;
     box.innerHTML = this.trips.map((t) => {
       const pt = t.patients[0] || {};
       const action = t.status === 'IN_PROGRESS' ? 'บันทึกรถกลับ' : t.status === 'RETURNED' ? 'ตรวจอุปกรณ์' : t.status === 'COMPLETED' ? 'ดูรายงาน' : 'ดูรายละเอียด';
@@ -359,7 +387,7 @@ class TripsPage {
         <span class="trip-item-meta">${UI.escape(t.plate || t.car_name)} · ${UI.escape(tripFmtDateTime(t.departed_at))} · ${UI.escape(t.recorded_by)}</span>
         <span class="trip-item-go">${action} ›</span>
       </button>`;
-    }).join('') || '<p class="trip-note">ไม่พบภารกิจตามเงื่อนไข</p>';
+    }).join('') || '<p class="trip-note">ไม่พบการออกรีเฟอร์ตามเงื่อนไข</p>';
   }
 
   // ---------- ฟอร์มนำรถออก ----------
@@ -412,7 +440,7 @@ class TripsPage {
     this.setBusy(true);
     try {
       const res = await window.tripApi.create({ client_token: f.token, car_id: f.car.id, odo_before: f.odo, shift_code: f.shift_code, patient: { hn: f.hn, an: f.an, ward_id: f.ward_id, patient_name: f.patient_name.trim() }, note: f.note });
-      window.toast.success(res.data.trip.duplicate ? 'ภารกิจนี้ถูกบันทึกไว้แล้ว' : 'บันทึกการนำรถออกแล้ว');
+      window.toast.success(res.data.trip.duplicate ? 'การออกรีเฟอร์ครั้งนี้ถูกบันทึกไว้แล้ว' : 'บันทึกการนำรถออกแล้ว');
       this.form = null;
       this.setTrip(res.data.trip);
     } catch (error) {
@@ -427,7 +455,7 @@ class TripsPage {
   tripHeader(t) {
     const pt = t.patients[0] || {};
     const shift = tripShiftLabel(t.shift_code, t.shift_name);
-    return `<button type="button" class="small-btn gray" data-action="back">‹ รายการภารกิจ</button>
+    return `<button type="button" class="small-btn gray" data-action="back">‹ รายการการออกรีเฟอร์</button>
       <h2 class="trip-title">บันทึกนำส่ง</h2>
       <div class="trip-an-head"><span class="trip-an-label">AN</span><span class="trip-an-big">${UI.escape(pt.an || '-')}</span><span class="trip-badge ${TRIP_STATUS_CLASS[t.status] || ''}">${UI.escape(t.status_label)}</span></div>
       <dl class="trip-dl">
@@ -451,10 +479,10 @@ class TripsPage {
     if (t.status === 'IN_PROGRESS') body = this.returnForm(t);
     else if (t.status === 'RETURNED') body = this.equipmentView(t);
     else if (t.status === 'COMPLETED') body = this.completedView(t);
-    else body = '<p class="trip-note">ภารกิจนี้ถูกยกเลิก ไม่มีการตัดสต็อก</p>';
+    else body = '<p class="trip-note">การออกรีเฟอร์ครั้งนี้ถูกยกเลิก ไม่มีการตัดสต็อก</p>';
     const canCancel = t.can_edit;
     this.root.innerHTML = `<div class="card trip-card">${this.tripHeader(t)}${body}
-      ${canCancel ? '<button type="button" class="small-btn gray trip-cancel" data-action="cancel-trip">ยกเลิกภารกิจนี้</button>' : ''}
+      ${canCancel ? '<button type="button" class="small-btn gray trip-cancel" data-action="cancel-trip">ยกเลิกการออกรีเฟอร์ครั้งนี้</button>' : ''}
     </div>`;
     if (t.status === 'RETURNED' && t.can_edit) this.mountCheck(t);
   }
@@ -470,7 +498,7 @@ class TripsPage {
   }
 
   returnForm(t) {
-    if (!t.can_edit) return '<p class="trip-note">รอผู้บันทึกภารกิจบันทึกรถกลับ</p>';
+    if (!t.can_edit) return '<p class="trip-note">รอผู้บันทึกการออกรีเฟอร์บันทึกรถกลับ</p>';
     return `<h3>เมื่อรถกลับถึงโรงพยาบาล</h3>
       <p class="trip-note">เวลารถกลับระบบบันทึกให้อัตโนมัติ</p>
       <div class="trip-form">
@@ -503,26 +531,26 @@ class TripsPage {
 
   // ---------- ตรวจอุปกรณ์ (ใช้หน้าตรวจแบบเดียวกับเช็คของปกติ — ดู TripCheckPage) ----------
   equipmentView(t) {
-    if (!t.can_edit) return '<p class="trip-note">รอผู้บันทึกภารกิจตรวจอุปกรณ์</p>';
+    if (!t.can_edit) return '<p class="trip-note">รอผู้บันทึกการออกรีเฟอร์ตรวจอุปกรณ์</p>';
     return `<h3>ตรวจอุปกรณ์หลังรถกลับ — AN ${UI.escape(t.patients[0].an)}</h3>
-      <p class="trip-note">กรอกจำนวนที่ใช้ไป/หายไปของผู้ป่วยรายนี้ ระบบบันทึกร่างให้อัตโนมัติ และยังไม่ตัดสต็อกจนกว่าจะยืนยันปิดภารกิจ ผลตรวจนี้แยกจากการเช็คของปกติรอบเวร</p>
+      <p class="trip-note">กรอกจำนวนที่ใช้ไป/หายไปของผู้ป่วยรายนี้ ระบบบันทึกร่างให้อัตโนมัติ และยังไม่ตัดสต็อกจนกว่าจะยืนยันปิดการออกรีเฟอร์ ผลตรวจนี้แยกจากการเช็คของปกติรอบเวร</p>
       <div id="tripChkHost"></div>`;
   }
 
   completedView(t) {
     const used = (t.equipment || []).filter((e) => e.usage !== 'not_used');
-    return `<h3>เสร็จสิ้นภารกิจ</h3>
-      <p class="trip-note">ปิดภารกิจเมื่อ ${UI.escape(tripFmtDateTime(t.closed_at))} · ใช้อุปกรณ์ ${used.length} รายการ</p>
+    return `<h3>เสร็จสิ้นการออกรีเฟอร์</h3>
+      <p class="trip-note">ปิดการออกรีเฟอร์เมื่อ ${UI.escape(tripFmtDateTime(t.closed_at))} · ใช้อุปกรณ์ ${used.length} รายการ</p>
       <button type="button" class="trip-big" data-action="open-report">เปิดรายงานสำหรับสแกน</button>`;
   }
 
   async cancelTrip() {
-    const reason = window.prompt('เหตุผลที่ยกเลิกภารกิจ (ไม่ตัดสต็อก)');
+    const reason = window.prompt('เหตุผลที่ยกเลิกการออกรีเฟอร์ (ไม่ตัดสต็อก)');
     if (!reason || !reason.trim()) return;
     this.setBusy(true);
     try {
       const res = await window.tripApi.cancel(this.trip.id, { reason: reason.trim() });
-      window.toast.success('ยกเลิกภารกิจแล้ว');
+      window.toast.success('ยกเลิกการออกรีเฟอร์แล้ว');
       this.setTrip(res.data.trip);
     } catch (error) {
       window.toast.error(error.message);
@@ -576,7 +604,7 @@ class TripsPage {
         <div class="trip-report-row"><span>ผู้บันทึก</span><b>${UI.escape(r.recorded_by)}</b></div>
         <div class="trip-report-h">อุปกรณ์ที่ใช้</div>
         ${usedRows.length ? usedRows.map((u) => `<div class="trip-report-item"><span class="n">${UI.escape(u.name)}</span><span class="q">${tripFmtQty(u.qty_used)} ${UI.escape(u.unit || '')}</span>${u.note ? `<span class="m">${UI.escape(u.note)}</span>` : ''}</div>`).join('') : '<div class="trip-report-none">ไม่มีการใช้อุปกรณ์</div>'}
-        <div class="trip-report-foot">Trip ${UI.escape(r.trip_id)} · ปิดภารกิจ ${UI.escape(tripFmtDateTime(r.closed_at))}</div>
+        <div class="trip-report-foot">Trip ${UI.escape(r.trip_id)} · ปิดการออกรีเฟอร์ ${UI.escape(tripFmtDateTime(r.closed_at))}</div>
       </div>`;
   }
 
@@ -600,6 +628,26 @@ class TripsPage {
     if (document.fullscreenElement) document.exitFullscreen?.();
     host.classList.add('hidden');
     document.body.classList.remove('trip-report-open');
+  }
+
+  // ---------- Popup เตือนรายการค้างบันทึก ----------
+  /** แสดงทุกครั้งที่เปิดหน้าบันทึกนำส่งของรถที่ยังไม่กลับ — ช่องติ๊กเป็นรายการเตือนความจำ ไม่บันทึกลงระบบ และไม่แตะข้อมูล Trip/ร่างผลตรวจ */
+  showReminder() {
+    if (this.reminder) return;
+    const modal = new Modal({
+      title: 'รีเฟอร์ครั้งนี้ ค้างบันทึก',
+      content: `
+        <label class="trip-remind-item"><input type="checkbox"><span>เลขไมล์ หลังกลับ</span></label>
+        <label class="trip-remind-item"><input type="checkbox"><span>เช็ครถซ้ำ หลังกลับ</span></label>`,
+      size: 'sm',
+      onClose: () => { this.reminder = null; },
+    }).render();
+    this.reminder = modal;
+    modal.element.classList.add('trip-remind');
+    const actions = modal.element.querySelector('.sheet-actions');
+    actions.innerHTML = '<button type="button" data-action="ok">รับทราบ</button>';
+    actions.querySelector('[data-action="ok"]').onclick = () => modal.destroy();
+    modal.open();
   }
 
   // ---------- เหตุการณ์ ----------

@@ -120,3 +120,10 @@ body.trip-report-open { overflow: hidden; }
 .trip-title { font-size: clamp(1.7rem, 5vw, 2.4rem); font-weight: 800; margin: 10px 0 4px; line-height: 1.15; overflow-wrap: anywhere; }
 #tripChkHost { margin-top: 8px; }
 #tripChkHost .wiz-step { padding: 0; }
+
+/* ---- Popup เตือนรายการค้างบันทึก (ใช้ .sheet เดิม เปลี่ยนเฉพาะสี): พื้นเหลืองอมส้ม ตัวอักษรดำ ---- */
+.trip-remind .sheet { background: #FFB930; color: #000; }
+.trip-remind .sheet h3 { color: #000 !important; font-size: 1.5rem; font-weight: 800; line-height: 1.3; }
+.trip-remind-item { display: flex; align-items: center; gap: 14px; min-height: 56px; margin: 0 0 8px; padding: 8px 14px; border-radius: 12px; background: rgba(255, 255, 255, .45); color: #000; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
+.trip-remind-item input[type="checkbox"] { flex: none; width: 30px; height: 30px; margin: 0; accent-color: #000; cursor: pointer; }
+.trip-remind .sheet-actions button { min-height: 52px; background: #000; color: #fff; font-size: 1.1rem; font-weight: 800; }
