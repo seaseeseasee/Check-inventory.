@@ -1515,7 +1515,7 @@ class VehicleService
     private const PHOTO_THUMB_MAX_BYTES = 200 * 1024;
     private const PHOTO_MAX_SIDE = 4000;
 
-    /** เพิ่ม/เปลี่ยนรูปอุปกรณ์ — input: { image, thumb } เป็น data URL (หน้าเว็บย่อรูปก่อนส่ง) */
+    /** เพิ่ม/เปลี่ยนรูปอุปกรณ์ — input: { image, thumb } เป็น base64 (มีคำนำหน้า data URL ก็ได้) (หน้าเว็บย่อรูปก่อนส่ง) */
     public function savePhoto(string $itemId, array $input, ?array $actor): array
     {
         $item = $this->itemModel->find($itemId);
@@ -1557,12 +1557,12 @@ class VehicleService
     }
 
     /** ตรวจจากเนื้อไฟล์จริง ไม่เชื่อชนิดที่ client แจ้ง — คืน [mime, ข้อมูลรูป] */
-    private static function decodePhoto(mixed $dataUrl, int $maxBytes): array
+    private static function decodePhoto(mixed $input, int $maxBytes): array
     {
-        if (!is_string($dataUrl) || !preg_match('#^data:image/[a-z]+;base64,#', $dataUrl, $m)) {
+        if (!is_string($input)) {
             throw new ApiException('ไฟล์รูปไม่ถูกต้อง', 422);
         }
-        $data = base64_decode(substr($dataUrl, strlen($m[0])), true);
+        $data = base64_decode((string)preg_replace('#^data:image/[a-z]+;base64,#', '', $input), true);
         if ($data === false || $data === '') {
             throw new ApiException('ไฟล์รูปไม่ถูกต้อง', 422);
         }

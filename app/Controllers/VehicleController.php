@@ -130,7 +130,7 @@ class VehicleController extends Controller
         exit;
     }
 
-    /** PUT /api/items/{itemId}/photo — body: { image, thumb } (data URL) */
+    /** PUT /api/items/{itemId}/photo — body: { image, thumb } (base64) */
     public function savePhoto(string $itemId): void
     {
         $this->roleMiddleware->requireAdmin();

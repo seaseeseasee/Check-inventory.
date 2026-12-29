@@ -679,7 +679,7 @@ class VehiclesPage {
       ${item.photo_v ? '<button type="button" class="small-btn gray" data-action="photo-delete">ลบรูป</button>' : ''}` : ''}`;
   }
 
-  /** ย่อรูปในเบราว์เซอร์ก่อนส่ง (รูปจากมือถือหลาย MB) — คืน data URL แบบ JPEG */
+  /** ย่อรูปในเบราว์เซอร์ก่อนส่ง (รูปจากมือถือหลาย MB) — คืน base64 ของ JPEG */
   async shrinkPhoto(file) {
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -702,7 +702,8 @@ class VehiclesPage {
       ctx.fillStyle = '#fff';   // PNG โปร่งใส → พื้นขาว (JPEG ไม่มีความโปร่งใส)
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', quality);
+      // ส่งเฉพาะ base64 — firewall (ModSecurity) บล็อกคำขอที่มีคำนำหน้า data:image/...;base64,
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
     };
     return { image: draw(1280, 0.82), thumb: draw(192, 0.8) };
   }
