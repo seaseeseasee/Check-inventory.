@@ -61,19 +61,26 @@ cp .env.example .env
 
 ### 3. สร้างฐานข้อมูล
 
-**ฐานข้อมูลใหม่ (ยังไม่มีข้อมูลเลย):** รันไฟล์เดียว
+**ฐานข้อมูลใหม่ (ยังไม่มีข้อมูลเลย):** `schema.sql` รวม migration 001–009 ไว้แล้ว ต้องรัน 010 ขึ้นไปต่อ
+(015, 018, 019 ให้สิทธิ์แก่บัญชี `refer_app`@`%` — ต้องสร้างบัญชีนี้ก่อน)
 ```bash
 mysql -u root -p < database/schema.sql
 mysql -u root -p refer_system < database/seed.sql   # ข้อมูลตัวอย่าง ไม่บังคับ
+# รัน 010 ขึ้นไปตามลำดับ (ไม่รวมไฟล์ rollback และ 012b) หยุดทันทีถ้ามี error
+ls database/migrations/0[1-9][0-9]-*.sql | grep -v rollback | xargs cat | mysql --default-character-set=utf8mb4 -u root -p refer_system
 ```
 
-**หรือไล่รัน migrations ทีละไฟล์ตามลำดับ** (ใช้วิธีนี้ถ้าฐานข้อมูลมีข้อมูลอยู่แล้วและต้อง
-อัปเกรดจากเวอร์ชันเก่า — ทุกไฟล์เขียนแบบ idempotent รันซ้ำได้ไม่พัง):
+**ฐานข้อมูลที่มีข้อมูลอยู่แล้ว (อัปเกรด):** สำรองก่อน แล้วรันเฉพาะไฟล์ใหม่ที่ยังไม่เคยรัน ทีละไฟล์ตามลำดับเลข
 ```bash
-for f in database/migrations/*.sql; do mysql -u root -p refer_system < "$f"; done
-# หรือรันเรียงเลขเอง: 001-initial, 002-restock, 003-users-and-roles, 004-vehicle-details,
-# 005-stock, 006-vehicle-stock, 007-default-items, 008-departments, 009-restock-action-reconciliation
+mysqldump -u root -p --single-transaction --routines --triggers refer_system > backup-before-migration.sql
+mysql --default-character-set=utf8mb4 -u root -p refer_system < database/migrations/022-item-photos.sql   # ตัวอย่าง
 ```
+
+> **ห้ามรัน `database/migrations/*.sql` ทั้งโฟลเดอร์** เพราะมีไฟล์ที่ลบหรือล้างข้อมูลรวมอยู่ด้วย
+> - `*-rollback.sql` ลบตารางและคอลัมน์ (`017-rollback.sql` ลบฐาน `refer_logs` ทั้งฐาน, `022-rollback.sql` ลบรูปทั้งหมด)
+> - `012b-reset-vehicle-stock.sql` ล้างสต็อกบนรถทุกคัน
+>
+> ถ้าฐานหรือบัญชีบนเซิร์ฟเวอร์ไม่ได้ชื่อ `refer_system` / `refer_app` ต้องแก้ชื่อใน 015, 017, 018 และ 019 ก่อนรัน
 
 ### 4. ตั้งค่า Web Server
 - Document Root: `public/`
