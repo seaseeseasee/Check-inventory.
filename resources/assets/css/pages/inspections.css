@@ -604,3 +604,7 @@
 
 /* ป้ายเตือน: ยอดถูกตัดจากภารกิจรถ Refer แล้ว (กันกรอก ใช้ไป/หายไป ซ้ำ) */
 .trip-used-flag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #dbeafe; color: #1e3a8a; font-weight: 700; font-size: .85rem; }
+
+/* รูปอุปกรณ์: อยู่ขวาของชื่อ/ป้ายในคอลัมน์ 1 */
+.chk-c1.has-photo { position: relative; min-height: 64px; padding-right: 74px; align-content: flex-start; }
+.chk-c1 .item-photo { position: absolute; top: 0; right: 0; }

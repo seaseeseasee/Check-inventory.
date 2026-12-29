@@ -926,3 +926,11 @@
 .copy-preview-actions .small-btn {
   min-height: 56px;
 }
+
+/* รูปอุปกรณ์ในการ์ด */
+#stockTable .stock-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#stockTable .stock-photo.is-busy { opacity: 0.55; pointer-events: none; }
+#stockTable .stock-photo-empty { color: var(--muted); }
+#stockTable .stock-photo-pick { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 44px; margin: 0; cursor: pointer; }
+#stockTable .stock-photo-pick:focus-within { outline: 3px solid var(--teal-700); outline-offset: 2px; }
+#stockTable .stock-photo .small-btn { width: auto; min-height: 44px; margin: 0; }

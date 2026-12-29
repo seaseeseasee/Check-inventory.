@@ -876,7 +876,8 @@ class InspectionPage {
       : (this.notStocked(item) ? '–' : this.fmt(item.before));
     const word = this.isUnitType(item) ? ' ' + this.unitWord(item) : unit;
     const c1 = `
-      <div class="chk-c1">
+      <div class="chk-c1${item.photo_v ? ' has-photo' : ''}">
+        ${window.itemPhotoThumb(item)}
         <strong>${UI.escape(item.name)}</strong>
         <span class="type-badge type-${UI.escape(item.item_type)}">${this.typeBadge(item)}</span>
         <span class="result-chip result-${ev.result}" data-role="chip">${this.chipHtml(ev.result)}</span>

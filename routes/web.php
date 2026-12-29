@@ -146,6 +146,9 @@ $route = match (true) {
     preg_match('/^\/api\/vehicles\/([^\/]+)\/items\/copy$/', $path, $matches) && $method === 'POST' => ['VehicleController', 'copyItems', $matches[1]],
     preg_match('/^\/api\/items\/([^\/]+)$/', $path, $matches) && $method === 'PUT' => ['VehicleController', 'updateItem', $matches[1]],
     preg_match('/^\/api\/items\/([^\/]+)$/', $path, $matches) && $method === 'DELETE' => ['VehicleController', 'deleteItem', $matches[1]],
+    preg_match('/^\/api\/items\/([^\/]+)\/photo$/', $path, $matches) && $method === 'GET' => ['VehicleController', 'photo', $matches[1]],
+    preg_match('/^\/api\/items\/([^\/]+)\/photo$/', $path, $matches) && $method === 'PUT' => ['VehicleController', 'savePhoto', $matches[1]],
+    preg_match('/^\/api\/items\/([^\/]+)\/photo$/', $path, $matches) && $method === 'DELETE' => ['VehicleController', 'deletePhoto', $matches[1]],
 
     $path === '/api/inspections' && $method === 'GET' => ['InspectionController', 'index'],
     preg_match('/^\/api\/inspections\/([^\/]+)$/', $path, $matches) && $method === 'GET' => ['InspectionController', 'show', $matches[1]],

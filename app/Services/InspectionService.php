@@ -317,6 +317,7 @@ class InspectionService
         $items = $this->itemModel->getActiveByVehicle($carId);
         $details = $this->stock->detailsForItems($items);
         $tripUsed = $this->tripUsedSinceLastCheck($carId);
+        $photos = (new \App\Models\ItemPhoto())->versions($carId);
 
         $state = [];
         foreach ($payload ?? [] as $line) {
@@ -419,6 +420,7 @@ class InspectionService
                 'lot_used' => $s['lot_used'] ?? null,
                 // ยอดที่ตัดไปแล้วจากการใช้งานรถ Refer (Trip) หลังรอบตรวจล่าสุด — ยอดบนรถหักให้แล้ว ไม่ต้องกรอก "ใช้ไป" ซ้ำ
                 'trip_used' => $tripUsed[$itemId] ?? 0,
+                'photo_v' => $photos[$itemId] ?? '',   // รูปอุปกรณ์ ('' = ไม่มี)
             ];
         }
         return $out;

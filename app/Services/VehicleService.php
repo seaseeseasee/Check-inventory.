@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Config\Database;
 use App\Exceptions\ApiException;
 use App\Models\Item;
+use App\Models\ItemPhoto;
 use App\Models\Metadata;
 use App\Models\StockMovement;
 use App\Models\Vehicle;
@@ -301,7 +302,7 @@ class VehicleService
         if (!$vehicle) {
             throw new ApiException('ไม่พบรถคันนี้ในระบบ: ' . $id, 404);
         }
-        $vehicle['items'] = $this->getItems($id, true);
+        $vehicle['items'] = (new ItemPhoto())->attach($this->getItems($id, true), $id);
         $vehicle['blockers'] = $this->assessDeletion($id);
         return $vehicle;
     }
@@ -585,6 +586,7 @@ class VehicleService
                 // แม่แบบใน refer_metadata ไม่มีคอลัมน์ active → ถือว่าใช้อยู่
                 'active' => array_key_exists('active', $row) ? !empty($row['active']) : true,
                 'current_qty' => self::copiedQty($row),
+                'photo_from' => (string)($row['id'] ?? ''),
             ];
         }
         return $out;
@@ -661,6 +663,15 @@ class VehicleService
              VALUES " . implode(', ', $values)
         );
         $stmt->execute($params);
+
+        // รูปอุปกรณ์ติดมาด้วยเมื่อคัดลอกจากอุปกรณ์ที่มีรูป
+        $photoSources = [];
+        foreach (array_values($rows) as $i => $row) {
+            if (($row['photo_from'] ?? '') !== '') {
+                $photoSources[$ids[$i]] = $row['photo_from'];
+            }
+        }
+        (new ItemPhoto())->copyMany($photoSources);
         return $ids;
     }
 
@@ -671,7 +682,8 @@ class VehicleService
      * ทุกรายการอยู่ใน INSERT เดียว ภายใน transaction เดียว (ข้อตกลงข้อ 5)
      *
      *  row: name*, standard*, expiry_text, is_battery, active,
-     *       current_qty (ว่าง/null = ไม่เคยตรวจนับ | ตัวเลข = ยอดที่คัดลอกต่อ)
+     *       current_qty (ว่าง/null = ไม่เคยตรวจนับ | ตัวเลข = ยอดที่คัดลอกต่อ),
+     *       photo_from (รหัสอุปกรณ์ต้นทางที่จะคัดลอกรูปมาด้วย — ไม่บังคับ)
      *
      * @return array{created:int,stock_copied:int,active_copied:int,inactive_copied:int,vehicle_id:string}
      */
@@ -746,6 +758,7 @@ class VehicleService
                 'has_pressure' => !empty($item['has_pressure']),
                 'active' => $active,
                 'current_qty' => $qty,
+                'photo_from' => is_string($item['photo_from'] ?? null) ? $item['photo_from'] : '',
             ];
         }
 
@@ -1494,6 +1507,76 @@ class VehicleService
             throw new ApiException($label . 'เกินขนาดที่ระบบรองรับ (สูงสุด 1,000,000)', 422);
         }
         return $value;
+    }
+
+    // ==================== รูปอุปกรณ์ ====================
+
+    private const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+    private const PHOTO_THUMB_MAX_BYTES = 200 * 1024;
+    private const PHOTO_MAX_SIDE = 4000;
+
+    /** เพิ่ม/เปลี่ยนรูปอุปกรณ์ — input: { image, thumb } เป็น data URL (หน้าเว็บย่อรูปก่อนส่ง) */
+    public function savePhoto(string $itemId, array $input, ?array $actor): array
+    {
+        $item = $this->itemModel->find($itemId);
+        if (!$item) {
+            throw new ApiException('ไม่พบอุปกรณ์นี้ในระบบ: ' . $itemId, 404);
+        }
+        [$mime, $image] = self::decodePhoto($input['image'] ?? null, self::PHOTO_MAX_BYTES);
+        [$thumbMime, $thumb] = self::decodePhoto($input['thumb'] ?? null, self::PHOTO_THUMB_MAX_BYTES);
+        if ($thumbMime !== $mime) {
+            throw new ApiException('ไฟล์รูปไม่ถูกต้อง', 422);
+        }
+        $photos = new ItemPhoto();
+        try {
+            $had = $photos->read($itemId, true) !== null;
+            $version = $photos->save($itemId, $mime, $image, $thumb, $this->now(), (string)($actor['full_name'] ?? $actor['username'] ?? ''));
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '42S02') {
+                throw new ApiException('ฐานข้อมูลยังไม่มีตารางเก็บรูป — ให้ผู้ดูแลระบบรัน migration 022-item-photos.sql ก่อน', 503);
+            }
+            throw $e;
+        }
+        LogService::audit('item.photo', 'item', 'item', $itemId, ['photo' => $had], ['photo' => true, 'bytes' => strlen($image)], [
+            'description' => ($had ? 'เปลี่ยนรูปอุปกรณ์ ' : 'เพิ่มรูปอุปกรณ์ ') . $item['name'],
+        ]);
+        return ['id' => $itemId, 'photo_v' => $version];
+    }
+
+    public function deletePhoto(string $itemId): array
+    {
+        $item = $this->itemModel->find($itemId);
+        if (!$item) {
+            throw new ApiException('ไม่พบอุปกรณ์นี้ในระบบ: ' . $itemId, 404);
+        }
+        (new ItemPhoto())->delete($itemId);
+        LogService::audit('item.photo', 'item', 'item', $itemId, ['photo' => true], ['photo' => false], [
+            'description' => 'ลบรูปอุปกรณ์ ' . $item['name'],
+        ]);
+        return ['id' => $itemId, 'photo_v' => ''];
+    }
+
+    /** ตรวจจากเนื้อไฟล์จริง ไม่เชื่อชนิดที่ client แจ้ง — คืน [mime, ข้อมูลรูป] */
+    private static function decodePhoto(mixed $dataUrl, int $maxBytes): array
+    {
+        if (!is_string($dataUrl) || !preg_match('#^data:image/[a-z]+;base64,#', $dataUrl, $m)) {
+            throw new ApiException('ไฟล์รูปไม่ถูกต้อง', 422);
+        }
+        $data = base64_decode(substr($dataUrl, strlen($m[0])), true);
+        if ($data === false || $data === '') {
+            throw new ApiException('ไฟล์รูปไม่ถูกต้อง', 422);
+        }
+        if (strlen($data) > $maxBytes) {
+            throw new ApiException('ไฟล์รูปใหญ่เกินกำหนด', 422);
+        }
+        $info = @getimagesizefromstring($data);
+        if (!$info || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            throw new ApiException('รองรับเฉพาะรูป JPG, PNG หรือ WebP', 422);
+        }
+        if (max($info[0], $info[1]) > self::PHOTO_MAX_SIDE) {
+            throw new ApiException('รูปมีขนาดใหญ่เกินกำหนด', 422);
+        }
+        return [$info['mime'], $data];
     }
 
     private function now(): string
