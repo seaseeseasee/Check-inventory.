@@ -635,6 +635,9 @@ class VehiclesPage {
         <div class="item-lots hidden" data-role="lots" aria-live="polite"></div>
       </section>
 
+      <p class="stock-set-title">รูปอุปกรณ์</p>
+      <div class="stock-photo" data-role="photo">${this.photoBoxHtml(item)}</div>
+
       <p class="stock-set-title">ตั้งค่าอุปกรณ์</p>
       <div class="stock-fields">
         <div class="stock-wide">
@@ -669,6 +672,61 @@ class VehiclesPage {
   `;
   }
 
+  photoBoxHtml(item) {
+    const isAdmin = !!window.auth?.isAdmin?.();
+    return `${window.itemPhotoThumb(item) || '<span class="stock-photo-empty">ยังไม่มีรูป</span>'}
+      ${isAdmin ? `<label class="small-btn gray stock-photo-pick">${item.photo_v ? 'เปลี่ยนรูป' : '+ เพิ่มรูป'}<input type="file" accept="image/*" class="sr-only" data-photo-file></label>
+      ${item.photo_v ? '<button type="button" class="small-btn gray" data-action="photo-delete">ลบรูป</button>' : ''}` : ''}`;
+  }
+
+  /** ย่อรูปในเบราว์เซอร์ก่อนส่ง (รูปจากมือถือหลาย MB) — คืน data URL แบบ JPEG */
+  async shrinkPhoto(file) {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่ได้'));
+      reader.readAsDataURL(file);
+    });
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('เปิดไฟล์นี้เป็นรูปไม่ได้ — ใช้ไฟล์ JPG หรือ PNG'));
+      img.src = dataUrl;
+    });
+    const draw = (maxSide, quality) => {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';   // PNG โปร่งใส → พื้นขาว (JPEG ไม่มีความโปร่งใส)
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+    return { image: draw(1280, 0.82), thumb: draw(192, 0.8) };
+  }
+
+  /** เพิ่ม/เปลี่ยน/ลบรูป: บันทึกทันที และวาดใหม่เฉพาะกล่องรูป — ช่องอื่นที่แก้ค้างในการ์ดไม่หาย */
+  async changePhoto(box, work, doneText) {
+    const itemId = box.closest('.stock-card').dataset.itemId;
+    const item = this.items.find(i => String(i.id) === String(itemId));
+    if (!item || box.dataset.busy) return;
+    box.dataset.busy = '1';
+    box.classList.add('is-busy');
+    try {
+      const res = await work(item);
+      item.photo_v = res.data.photo_v;
+      window.toast.success(doneText);
+    } catch (error) {
+      window.toast.error('บันทึกรูปไม่สำเร็จ: ' + error.message);
+    } finally {
+      delete box.dataset.busy;
+      box.classList.remove('is-busy');
+      box.innerHTML = this.photoBoxHtml(item);
+    }
+  }
+
   /** ผูกปุ่มในการ์ด — root = ทั้งรายการ (render ทั้งหมด) หรือการ์ดเดียว (เปลี่ยนประเภท) */
   bindItemCards(root) {
     // จำว่าเปิดการ์ดไหนไว้ — render ใหม่ (เช่น แก้ล็อต/พักใช้งาน) แล้วยังเปิดอยู่ (ปิดเองเมื่อบันทึกสำเร็จ)
@@ -701,6 +759,18 @@ class VehiclesPage {
 
     root.querySelectorAll('[data-action="delete"]').forEach(btn => {
       btn.addEventListener('click', () => this.deleteItem(btn.dataset.itemId));
+    });
+
+    root.querySelectorAll('[data-role="photo"]').forEach(box => {
+      box.addEventListener('change', (e) => {
+        const file = e.target.closest('[data-photo-file]')?.files[0];
+        if (file) this.changePhoto(box, async (item) => window.vehicleApi.savePhoto(item.id, await this.shrinkPhoto(file)), 'บันทึกรูปแล้ว');
+      });
+      box.addEventListener('click', async (e) => {
+        if (!e.target.closest('[data-action="photo-delete"]')) return;
+        if (!(await window.confirmDialog('ลบรูปของอุปกรณ์นี้?', { title: 'ลบรูป', confirmText: 'ลบรูป' }))) return;
+        this.changePhoto(box, (item) => window.vehicleApi.deletePhoto(item.id), 'ลบรูปแล้ว');
+      });
     });
   }
 
@@ -1569,6 +1639,7 @@ class VehiclesPage {
       item_type: item.item_type || (item.is_battery ? 'non_expiring' : 'individual'),
       has_pressure: !!item.has_pressure,
       active: item.active !== false && item.active !== 0,
+      photo_from: item.photo_v ? item.id : '',   // มีรูป → server คัดลอกรูปตามไปด้วย
       stock_qty: '',
       stock_expiry: '',
     }));
@@ -1576,7 +1647,7 @@ class VehiclesPage {
     this.renderCopyPreview();
     window.toast.info(
       `ดึงรายการจาก ${sourceLabel} จำนวน ${sourceItems.length} รายการ `
-      + '— คัดลอกเฉพาะรายการ/มาตรฐาน/ประเภท (ไม่คัดลอกยอดคงเหลือ เพราะของจริงไม่ได้ย้ายรถ)'
+      + '— คัดลอกเฉพาะรายการ/มาตรฐาน/ประเภท/รูป (ไม่คัดลอกยอดคงเหลือ เพราะของจริงไม่ได้ย้ายรถ)'
     );
   }
 
@@ -1588,7 +1659,7 @@ class VehiclesPage {
         content: `
           <p class="mb-2">คุณต้องการคัดลอกรายการอุปกรณ์จากรถคัน <strong>${UI.escape(sourceLabel)}</strong> ใช่หรือไม่?</p>
           <p class="mb-2">ระบบจะนำอุปกรณ์ทั้งหมด <strong>${count} รายการ</strong> มาแสดงในรถคัน <strong>${UI.escape(targetLabel)}</strong> เพื่อให้ตรวจสอบ/แก้ไขก่อนบันทึก — ยังไม่มีการบันทึกจนกว่าจะกด “ยืนยันเพิ่ม…ลงรถ”</p>
-          <p class="mb-2 text-sm">สิ่งที่คัดลอกมาด้วย: ชื่อ, จำนวนมาตรฐาน, ประเภทอุปกรณ์ และสถานะใช้งาน/พัก — <strong>ไม่คัดลอกยอดคงเหลือ/Lot</strong> (รถปลายทางเริ่มเป็น "ยังไม่เคยตรวจนับ" จนกว่าจะเติมของหรือตรวจนับ)</p>
+          <p class="mb-2 text-sm">สิ่งที่คัดลอกมาด้วย: ชื่อ, จำนวนมาตรฐาน, ประเภทอุปกรณ์ รูป และสถานะใช้งาน/พัก — <strong>ไม่คัดลอกยอดคงเหลือ/Lot</strong> (รถปลายทางเริ่มเป็น "ยังไม่เคยตรวจนับ" จนกว่าจะเติมของหรือตรวจนับ)</p>
           ${replacing ? '<p class="mb-2 text-sm" style="color: var(--warn);">มีรายการรอคัดลอกอยู่ก่อนแล้ว — รายการชุดใหม่นี้จะแทนที่ชุดเดิม</p>' : ''}
         `,
         onClose: () => resolve(false),
@@ -1899,6 +1970,7 @@ class VehiclesPage {
           item_type: row.item_type || '',
           has_pressure: !!row.has_pressure,
           active: row.active !== false,
+          photo_from: row.photo_from || '',
         })),
       });
     } catch (error) {

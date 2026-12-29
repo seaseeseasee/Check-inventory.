@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Models\ItemPhoto;
 use App\Services\InspectionService;
 use App\Services\VehicleService;
 use App\Middleware\RoleMiddleware;
@@ -44,7 +45,7 @@ class VehicleController extends Controller
         }
 
         $items = $this->inspectionService->getItemsByVehicle($id);
-        $vehicle['items'] = $items;
+        $vehicle['items'] = (new ItemPhoto())->attach($items, $id);
         $this->success($vehicle);
     }
 
@@ -112,6 +113,35 @@ class VehicleController extends Controller
         }
         $result = $this->vehicleService->deleteItem($itemId, $this->actor(), $mode);
         $this->success($result);
+    }
+
+    /** GET /api/items/{itemId}/photo[?size=thumb] — ตัวรูป (ผู้ใช้ที่ login แล้วทุกคน) */
+    public function photo(string $itemId): void
+    {
+        $this->roleMiddleware->requireStaff();
+        $photo = (new ItemPhoto())->read($itemId, ($_GET['size'] ?? '') === 'thumb');
+        if (!$photo) {
+            $this->notFound('ไม่พบรูปอุปกรณ์');
+        }
+        header('Content-Type: ' . $photo['mime']);
+        header('Content-Length: ' . strlen($photo['data']));
+        header('X-Content-Type-Options: nosniff');
+        echo $photo['data'];
+        exit;
+    }
+
+    /** PUT /api/items/{itemId}/photo — body: { image, thumb } (data URL) */
+    public function savePhoto(string $itemId): void
+    {
+        $this->roleMiddleware->requireAdmin();
+        $this->success($this->vehicleService->savePhoto($itemId, $this->getInput(), $this->actor()));
+    }
+
+    /** DELETE /api/items/{itemId}/photo */
+    public function deletePhoto(string $itemId): void
+    {
+        $this->roleMiddleware->requireAdmin();
+        $this->success($this->vehicleService->deletePhoto($itemId));
     }
 
     /**

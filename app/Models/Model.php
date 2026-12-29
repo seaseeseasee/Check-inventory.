@@ -20,6 +20,37 @@ abstract class Model
         $this->db = Database::getConnection();
     }
 
+    /**
+     * ชื่อตาราง/คอลัมน์ผูกเป็น ? ไม่ได้ จึงต้องตรวจก่อนต่อเข้า SQL (กัน SQL injection)
+     * ผิดรูปแบบ = ข้อผิดพลาดของโค้ดที่เรียก ไม่ใช่ของผู้ใช้
+     */
+    public static function identifier(string $name): string
+    {
+        if (!preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $name)) {
+            throw new \InvalidArgumentException('Invalid SQL identifier');
+        }
+        return $name;
+    }
+
+    private static function operator(string $operator): string
+    {
+        if (!in_array($operator, ['=', '<>', '!=', '<', '<=', '>', '>=', 'LIKE'], true)) {
+            throw new \InvalidArgumentException('Invalid SQL operator');
+        }
+        return $operator;
+    }
+
+    /** 'name' | 'completed_at DESC' | 'a ASC, b DESC' */
+    private static function orderBy(string $orderBy): string
+    {
+        foreach (explode(',', $orderBy) as $part) {
+            if (!preg_match('/\A\s*[A-Za-z_][A-Za-z0-9_]*(\s+(ASC|DESC))?\s*\z/i', $part)) {
+                throw new \InvalidArgumentException('Invalid SQL order');
+            }
+        }
+        return $orderBy;
+    }
+
     public function find(string $id): ?array
     {
         $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE {$this->primaryKey} = ? LIMIT 1");
@@ -30,9 +61,10 @@ abstract class Model
 
     public function all(array $columns = ['*'], string $orderBy = ''): array
     {
+        $columns = array_map(fn($c) => $c === '*' ? $c : self::identifier($c), $columns);
         $sql = "SELECT " . implode(', ', $columns) . " FROM {$this->table}";
         if ($orderBy) {
-            $sql .= " ORDER BY {$orderBy}";
+            $sql .= " ORDER BY " . self::orderBy($orderBy);
         }
         $stmt = $this->db->query($sql);
         return array_map([$this, 'cast'], $stmt->fetchAll());
@@ -40,6 +72,8 @@ abstract class Model
 
     public function where(string $column, mixed $value, string $operator = '='): array
     {
+        $column = self::identifier($column);
+        $operator = self::operator($operator);
         $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE {$column} {$operator} ?");
         $stmt->execute([$value]);
         return array_map([$this, 'cast'], $stmt->fetchAll());
@@ -47,6 +81,8 @@ abstract class Model
 
     public function firstWhere(string $column, mixed $value, string $operator = '='): ?array
     {
+        $column = self::identifier($column);
+        $operator = self::operator($operator);
         $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE {$column} {$operator} ? LIMIT 1");
         $stmt->execute([$value]);
         $result = $stmt->fetch();
@@ -100,6 +136,10 @@ abstract class Model
     {
         if (!empty($this->fillable)) {
             $data = array_intersect_key($data, array_flip($this->fillable));
+        }
+        // คีย์ของ $data กลายเป็นชื่อคอลัมน์ใน create()/update() — ตรวจแม้ Model ไม่ได้กำหนด fillable
+        foreach (array_keys($data) as $column) {
+            self::identifier((string)$column);
         }
         // PDO (emulate_prepares=false) ส่ง false เป็น '' ซึ่ง MariaDB strict ปฏิเสธสำหรับคอลัมน์ TINYINT
         // (เดิมทำให้ ลบผู้ใช้ / พักพยาบาล / พักวอร์ด / พักอุปกรณ์ ได้ 500) → แปลง bool เป็น 0/1 ที่จุดเดียว

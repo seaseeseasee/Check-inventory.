@@ -178,6 +178,9 @@ window.vehicleApi = {
   remove: (id, data) => api.delete(`/vehicles/${id}`, data || { mode: 'auto' }),
   updateItem: (itemId, data) => api.put(`/items/${itemId}`, data),
   deleteItem: (itemId, data) => api.delete(`/items/${itemId}`, data || { mode: 'auto' }),
+  photoUrl: (itemId, version, size) => `${api.baseUrl}/items/${encodeURIComponent(itemId)}/photo?v=${encodeURIComponent(version)}${size === 'thumb' ? '&size=thumb' : ''}`,
+  savePhoto: (itemId, data) => api.put(`/items/${encodeURIComponent(itemId)}/photo`, data),
+  deletePhoto: (itemId) => api.delete(`/items/${encodeURIComponent(itemId)}/photo`, {}),
   addItem: (vehicleId, data) => api.post(`/vehicles/${vehicleId}/items`, data),
   copyItems: (vehicleId, data) => api.post(`/vehicles/${vehicleId}/items/copy`, data),
 };

@@ -159,7 +159,8 @@ class Validator
     protected function validateUnique(string $field, mixed $value, string $table, ?string $column = null): bool
     {
         $db = \App\Config\Database::getConnection();
-        $column = $column ?? $field;
+        $table = \App\Models\Model::identifier($table);
+        $column = \App\Models\Model::identifier($column ?? $field);
         $stmt = $db->prepare("SELECT 1 FROM {$table} WHERE {$column} = ? LIMIT 1");
         $stmt->execute([$value]);
         return !$stmt->fetch();

@@ -66,7 +66,7 @@ class Modal {
     UI.show(this.element);
     // Focus first focusable element
     setTimeout(() => {
-      const focusable = this.element.querySelector('input, select, textarea, button:not(.gray)');
+      const focusable = this.element?.querySelector('input, select, textarea, button:not(.gray)');
       if (focusable) focusable.focus();
     }, 100);
     
@@ -200,6 +200,38 @@ window.alertDialog = async (message, options = {}) => {
     modal.open();
   });
 };
+
+// ---------- รูปอุปกรณ์: รูปย่อ → กดแล้วขยาย ----------
+
+/** ปุ่มรูปย่อของอุปกรณ์ ('' ถ้าไม่มีรูป) — ใช้ร่วมกันทั้งหน้าตรวจเช็กและหน้าจัดการรถ */
+window.itemPhotoThumb = (item) => (item.photo_v
+  ? `<button type="button" class="item-photo" data-photo="${UI.escape(window.vehicleApi.photoUrl(item.id, item.photo_v))}" data-photo-title="${UI.escape(item.name)}" aria-label="ดูรูปขยาย ${UI.escape(item.name)}"><img src="${UI.escape(window.vehicleApi.photoUrl(item.id, item.photo_v, 'thumb'))}" alt="" loading="lazy" width="64" height="64"></button>`
+  : '');
+
+window.photoDialog = (src, title) => {
+  const opener = document.activeElement;
+  const img = UI.create('img', { src, alt: title, class: 'photo-full' });
+  const modal = new Modal({ title, content: img, size: 'xl' }).render();
+  const overlay = modal.element;
+  overlay.classList.add('photo-overlay');
+  const actions = overlay.querySelector('.sheet-actions');
+  actions.innerHTML = '<button type="button" data-action="close">ปิด</button>';
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    modal.destroy();
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+  };
+  img.addEventListener('error', () => { img.replaceWith(UI.create('p', { class: 'empty' }, 'เปิดรูปไม่สำเร็จ ลองใหม่อีกครั้ง')); });
+  overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-action="close"]')) close(); });
+  document.addEventListener('keydown', onKey);
+  modal.open();
+};
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-photo]');
+  if (btn) window.photoDialog(btn.dataset.photo, btn.dataset.photoTitle || '');
+});
 
 // Export
 window.Modal = Modal;
